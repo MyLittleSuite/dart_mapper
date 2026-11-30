@@ -82,7 +82,11 @@ class BuiltExpressionFactory extends ExpressionFactory {
               : cloneExpression;
         }
       } else if ((context.field is NestedField ||
-              context.field.type.isDartCoreObject) &&
+              // `Object` sources are plain assignments, except when an
+              // external method turns them into a built_value.
+              (context.field.type.isDartCoreObject &&
+                  context.extraMappingMethod?.returnType?.isBuiltValue ==
+                      true)) &&
           context.extraMappingMethod is ExternalMappingMethod) {
         final sourceExpression = super.sourceOnly(context);
 

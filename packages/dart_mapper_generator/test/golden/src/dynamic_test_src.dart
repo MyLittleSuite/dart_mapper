@@ -74,3 +74,17 @@ abstract class ObjectConverterMapper {
 
   String stringify(Object value) => value.toString();
 }
+
+@Mapper()
+abstract class ObjectStringifier {
+  String stringify(Object value);
+}
+
+@ShouldGenerate(
+  'objectStringifier.stringify(source.payload)',
+  contains: true,
+)
+@Mapper(uses: {ObjectStringifier})
+abstract class ObjectExternalConverterMapper {
+  TargetWithConvertedObject toTarget(SourceWithObjectToConvert source);
+}
