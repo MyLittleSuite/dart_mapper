@@ -81,7 +81,8 @@ class BuiltExpressionFactory extends ExpressionFactory {
           )
               : cloneExpression;
         }
-      } else if (context.field is NestedField &&
+      } else if ((context.field is NestedField ||
+              context.field.type.isDartCoreObject) &&
           context.extraMappingMethod is ExternalMappingMethod) {
         final sourceExpression = super.sourceOnly(context);
 

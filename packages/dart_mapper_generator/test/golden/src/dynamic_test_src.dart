@@ -51,3 +51,26 @@ abstract class ObjectFieldMapper {
   @Mapping(source: 'metadata', target: 'metadata')
   TargetWithObject toTarget(SourceWithObject source);
 }
+
+class SourceWithObjectToConvert {
+  final Object payload;
+
+  SourceWithObjectToConvert(this.payload);
+}
+
+class TargetWithConvertedObject {
+  final String payload;
+
+  TargetWithConvertedObject(this.payload);
+}
+
+@ShouldGenerate(
+  'TargetWithConvertedObject(stringify(source.payload))',
+  contains: true,
+)
+@Mapper()
+abstract class ObjectConverterMapper {
+  TargetWithConvertedObject toTarget(SourceWithObjectToConvert source);
+
+  String stringify(Object value) => value.toString();
+}
