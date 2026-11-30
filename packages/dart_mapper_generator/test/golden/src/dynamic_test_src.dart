@@ -23,3 +23,31 @@ class TargetWithDynamic {
 abstract class DynamicFieldMapper {
   TargetWithDynamic toTarget(SourceWithDynamic source);
 }
+
+class SourceWithObject {
+  final Object payload;
+  final Map<String, Object> metadata;
+  final List<Object> items;
+
+  SourceWithObject(this.payload, this.metadata, this.items);
+}
+
+class TargetWithObject {
+  final Object payload;
+  final Map<String, Object> metadata;
+  final List<Object> items;
+
+  TargetWithObject(this.payload, this.metadata, this.items);
+}
+
+@ShouldGenerate(
+  'source.payload,\n'
+  '      source.metadata.map((key, value) => MapEntry(key, value)),\n'
+  '      source.items.map((item) => item).toList(growable: true),',
+  contains: true,
+)
+@Mapper()
+abstract class ObjectFieldMapper {
+  @Mapping(source: 'metadata', target: 'metadata')
+  TargetWithObject toTarget(SourceWithObject source);
+}
