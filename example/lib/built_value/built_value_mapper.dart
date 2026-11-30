@@ -31,6 +31,7 @@ import 'package:dart_mapper_example/built_value/models/alert_info.dart'
 import 'package:dart_mapper_example/built_value/models/built_enum.dart';
 import 'package:dart_mapper_example/built_value/models/enum_defaults_item.dart';
 import 'package:dart_mapper_example/built_value/models/map_item.dart';
+import 'package:dart_mapper_example/built_value/models/object_item.dart';
 import 'package:dart_mapper_example/built_value/models/review.dart';
 import 'package:dart_mapper_example/built_value/models/review_dto.dart';
 import 'package:dart_mapper_example/built_value/models/user.dart';
@@ -167,4 +168,22 @@ abstract class BVMapMapper {
   BVMapTarget toTarget(BVMapSource source);
 
   BVMapSource toSource(BVMapTarget target);
+}
+
+/// Converts `Object` sources, see https://github.com/MyLittleSuite/dart_mapper/issues/137
+@Mapper()
+abstract class BVObjectConverterMapper {
+  const BVObjectConverterMapper();
+
+  String stringify(Object value) => value.toString();
+
+  BVObjectInner toInner(Object value) =>
+      BVObjectInner((b) => b..name = value.toString());
+}
+
+@Mapper(uses: {BVObjectConverterMapper})
+abstract class BVObjectMapper {
+  const BVObjectMapper();
+
+  BVObjectTarget toTarget(BVObjectSource source);
 }

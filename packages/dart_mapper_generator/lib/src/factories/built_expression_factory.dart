@@ -83,8 +83,9 @@ class BuiltExpressionFactory extends ExpressionFactory {
         }
       } else if ((context.field is NestedField ||
               // `Object` sources are plain assignments, except when an
-              // external method turns them into a built_value.
+              // external method turns them into a built_value target.
               (context.field.type.isDartCoreObject &&
+                  context.counterpartField.type.isBuiltValue &&
                   context.extraMappingMethod?.returnType?.isBuiltValue ==
                       true)) &&
           context.extraMappingMethod is ExternalMappingMethod) {
