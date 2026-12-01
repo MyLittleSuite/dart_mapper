@@ -40,8 +40,16 @@ class DefaultExpressionFactory extends ExpressionFactory {
 
     final basicExpression = super.basic(context);
 
-    // Dynamic fields use direct assignment, no conversion
+    // Dynamic fields use direct assignment, no conversion. `Object` sources
+    // are assigned directly too, unless a mapper method converts them
+    // (e.g. `String stringify(Object value)`).
     if (context.field is DynamicField) {
+      if (context.expressionMappingMethod == null &&
+          context.extraMappingMethod != null &&
+          context.field.type.isDartCoreObject) {
+        return _mapFieldWithMethod(context, context.extraMappingMethod!);
+      }
+
       return basicExpression;
     }
 

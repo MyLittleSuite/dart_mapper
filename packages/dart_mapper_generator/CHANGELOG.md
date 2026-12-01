@@ -1,3 +1,7 @@
+## 1.1.2
+
+- Fix: fields typed `Object`, and collections or maps whose elements/values are `Object` (e.g. `Map<String, Object>`), are assigned as they are, like `dynamic`, instead of being replaced by a new `Object()` through a generated `_mapObjectToObject` method. A mapper method that converts an `Object` source (e.g. `String stringify(Object value)`) is still called (#137)
+
 ## 1.1.1
 
 - Compatibility: `build` is now allowed up to `<6.0.0`, so the generator can be used with `build_runner >=2.17.1` (which requires `build ^5.0.0`)

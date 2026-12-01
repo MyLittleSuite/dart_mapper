@@ -94,7 +94,9 @@ abstract class Field {
         required: required,
         nullable: nullable,
       );
-    } else if (type is DynamicType) {
+    } else if (type is DynamicType || type.isDartCoreObject) {
+      // `Object` has no fields to map, exactly like `dynamic`: it is assigned
+      // as is instead of going through a generated nested mapping method.
       return DynamicField(
         name: name,
         type: type,

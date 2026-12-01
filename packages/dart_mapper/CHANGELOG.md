@@ -1,3 +1,7 @@
+## 1.1.2
+
+- Bump version to keep in sync with dart_mapper_generator 1.1.2
+
 ## 1.1.1
 
 - Bump version to keep in sync with dart_mapper_generator 1.1.1
