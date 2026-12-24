@@ -560,7 +560,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
       );
     } else {
       final keyExpression = convertsKey
-          ? _read(context, refer('key'), key, nullable: false)
+          ? _read(context, refer('key'), key, nullable: key.isNullable)
           : key == null || key is DynamicType
               ? refer('key')
               : refer('key').castTo(keyName);

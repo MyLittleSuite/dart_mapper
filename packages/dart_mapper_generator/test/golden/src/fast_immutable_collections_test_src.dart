@@ -944,9 +944,9 @@ class FicRequiredMaps {
   @override
   FicRequiredMaps convert(FicNullableMaps dto) {
     return FicRequiredMaps(
-      plain: dto.plain?.toIMap() ?? const IMap<String, int>.empty(),
-      built: dto.built?.asMap().toIMap() ?? const IMap<String, int>.empty(),
-      shared: dto.shared ?? const IMap<String, int>.empty(),
+      plain: (dto.plain?.toIMap()) ?? const IMap<String, int>.empty(),
+      built: (dto.built?.asMap().toIMap()) ?? const IMap<String, int>.empty(),
+      shared: (dto.shared) ?? const IMap<String, int>.empty(),
     );
   }
 }''',
@@ -958,4 +958,80 @@ abstract class FicMapFallbackMapper {
   @Mapping(target: 'built', defaultValue: 'const IMap<String, int>.empty()')
   @Mapping(target: 'shared', defaultValue: 'const IMap<String, int>.empty()')
   FicRequiredMaps convert(FicNullableMaps dto);
+}
+
+enum FicKey { first }
+
+class FicMapInput {
+  final IMap<String, int>? plain;
+  final Map<String, String>? converted;
+
+  const FicMapInput(this.plain, this.converted);
+}
+
+class FicMapOutput {
+  final Map<String, int> plain;
+  final IMap<String, int> converted;
+
+  const FicMapOutput({required this.plain, required this.converted});
+}
+
+class FicKeyed {
+  final IMap<FicKey?, int> items;
+
+  const FicKeyed({required this.items});
+}
+
+@ShouldGenerate(
+  r'''class FicConversionMapperImpl extends FicConversionMapper {
+  FicConversionMapperImpl();
+
+  @override
+  FicMapOutput convert(FicMapInput dto) {
+    return FicMapOutput(
+      plain: (dto.plain?.unlock) ?? const <String, int>{},
+      converted:
+          (dto.converted != null ? parse(dto.converted!) : null) ??
+          const IMap<String, int>.empty(),
+    );
+  }
+
+  @override
+  FicKeyed fromMap(Map<String, dynamic> map) {
+    return FicKeyed(
+      items: (map['items'] as Map)
+          .map<FicKey?, int>(
+            (key, value) => MapEntry(
+              key != null ? FicKey.values.byName(key as String) : null,
+              value as int,
+            ),
+          )
+          .toIMap(),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toMap(FicKeyed model) {
+    return {
+      'items': model.items.unlock.map(
+        (key, value) => MapEntry(key?.name, value),
+      ),
+    };
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicConversionMapper {
+  @Mapping(target: 'plain', defaultValue: 'const <String, int>{}')
+  @Mapping(target: 'converted', defaultValue: 'const IMap<String, int>.empty()')
+  FicMapOutput convert(FicMapInput dto);
+
+  IMap<String, int>? parse(Map<String, String> values) =>
+      values.isEmpty
+          ? null
+          : values.map((k, v) => MapEntry(k, int.parse(v))).toIMap();
+
+  FicKeyed fromMap(Map<String, dynamic> map);
+  Map<String, dynamic> toMap(FicKeyed model);
 }

@@ -41,17 +41,20 @@ class DefaultExpressionFactory extends ExpressionFactory {
       return super.basic(context);
     }
 
-    // An IMap default belongs to the converted result, not the source map.
+    // Apply the target default after converting between map representations.
     if (context.expressionMappingMethod == null && context.field is MapField) {
-      final deferDefault = context.counterpartField.type.isFicIMap &&
-          context.defaultValue != null;
+      final deferDefault = context.defaultValue != null &&
+          (context.field.type.isFicCollection ||
+              context.counterpartField.type.isFicCollection);
       final converted = _createMap(
         context,
         context.field as MapField,
         super.basic(context, applyDefault: !deferDefault),
       );
       return deferDefault
-          ? converted.ifNullThen(CodeExpression(Code(context.defaultValue!)))
+          ? converted.parenthesized.ifNullThen(
+              CodeExpression(Code(context.defaultValue!)),
+            )
           : converted;
     }
 
