@@ -422,3 +422,79 @@ abstract class NullSourceStringToEnumMapper {
   @ValueMapping(source: ValueMapping.nullValue, target: 'unknown')
   Status fromRaw(String? raw);
 }
+
+// A numeric-looking String is matched and returned as a String.
+@ShouldGenerate(r'''
+class NumericStringMapperImpl extends NumericStringMapper {
+  NumericStringMapperImpl();
+
+  @override
+  Status? fromRaw(String raw) {
+    return switch (raw) {
+      '2' => Status.paid,
+      'pending' => Status.pending,
+      'unknown' => Status.unknown,
+      '1' => throw ArgumentError('Unknown value for enum Status: {$raw}'),
+      // ignore:unreachable_switch_case
+      _ => null,
+    };
+  }
+
+  @override
+  String toRaw(Status status) {
+    return switch (status) {
+      Status.paid => '2',
+      Status.pending => 'pending',
+      Status.unknown => throw ArgumentError(
+        'Unknown value for enum Status: {$status}',
+      ),
+      // ignore:unreachable_switch_case
+      _ => throw ArgumentError('Unknown value for enum Status: {$status}'),
+    };
+  }
+}
+''')
+@Mapper()
+abstract class NumericStringMapper {
+  @ValueMapping(source: '2', target: 'paid')
+  @ValueMapping(source: '1', target: ValueMapping.throwError)
+  Status? fromRaw(String raw);
+
+  @ValueMapping(source: 'paid', target: '2')
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  String toRaw(Status status);
+}
+
+enum AliasedStatus {
+  paid,
+  unknown;
+
+  static const fallback = AliasedStatus.unknown;
+}
+
+// A static alias is not a value to map.
+@ShouldGenerate(r'''
+class StaticAliasMapperImpl extends StaticAliasMapper {
+  StaticAliasMapperImpl();
+
+  @override
+  int toCode(AliasedStatus status) {
+    return switch (status) {
+      AliasedStatus.paid => int.parse('1'),
+      AliasedStatus.unknown => throw ArgumentError(
+        'Unknown value for enum AliasedStatus: {$status}',
+      ),
+      // ignore:unreachable_switch_case
+      _ => throw ArgumentError(
+        'Unknown value for enum AliasedStatus: {$status}',
+      ),
+    };
+  }
+}
+''')
+@Mapper()
+abstract class StaticAliasMapper {
+  @ValueMapping(source: 'paid', target: '1')
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  int toCode(AliasedStatus status);
+}

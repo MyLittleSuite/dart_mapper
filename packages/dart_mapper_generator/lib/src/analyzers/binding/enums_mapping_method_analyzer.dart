@@ -342,7 +342,9 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
   }
 
   /// Rejects the values of [sourceEnum] without a binding, unless a fallback
-  /// covers them. Only an enum source has a known set of values.
+  /// covers them. Only an enum source has a known set of values. The static
+  /// aliases of a Dart enum are not values of their own; the values of a
+  /// built_value `EnumClass` are plain static fields.
   void _validateUnmappedSourceValues(
     BindingsAnalyzerContext context,
     InterfaceElement sourceEnum,
@@ -355,6 +357,7 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
 
     final mappedSourceNames = bindings.map((b) => b.source.name).toSet();
     final unmappedSourceValues = sourceEnum.enumValues
+        .where((value) => sourceEnum is! EnumElement || value.isEnumConstant)
         .map((value) => value.name)
         .whereType<String>()
         .toSet()
