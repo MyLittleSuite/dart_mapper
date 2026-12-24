@@ -151,6 +151,7 @@ class BindingsAnalyzer extends Analyzer<Bindings> {
               anyRemainingTarget: bindingsContext.anyRemainingTarget,
               anyUnmappedTarget: bindingsContext.anyUnmappedTarget,
               nullSourceTarget: bindingsContext.nullSourceTarget,
+              valueErrorMessages: bindingsContext.valueErrorMessages,
             ),
           );
         }

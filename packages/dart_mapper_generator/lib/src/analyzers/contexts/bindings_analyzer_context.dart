@@ -30,6 +30,7 @@ import 'package:dart_mapper_generator/src/exceptions/invalid_mapping_combination
 import 'package:dart_mapper_generator/src/extensions/annotations.dart';
 import 'package:dart_mapper_generator/src/misc/nested_targets.dart';
 import 'package:dart_mapper_generator/src/models/annotations/resolved_mapping.dart';
+import 'package:dart_mapper_generator/src/models/annotations/resolved_value_mapping.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/callable_mapping_method.dart';
 
 class BindingsAnalyzerContext extends MethodAnalyzerContext {
@@ -296,10 +297,20 @@ class BindingsAnalyzerContext extends MethodAnalyzerContext {
       .map((annotation) => annotation.target)
       .toSet();
 
+  Iterable<ResolvedValueMapping> get valueMappings =>
+      ValueMappingAnnotation.load(method);
+
   Map<String, String> get enumValues => Map.fromEntries(
-        ValueMappingAnnotation.load(method).map(
+        valueMappings.map(
           (element) => MapEntry(element.source, element.target),
         ),
+      );
+
+  /// The custom `errorMessage` of every source that sets one.
+  Map<String, String> get valueErrorMessages => Map.fromEntries(
+        valueMappings
+            .where((element) => element.errorMessage != null)
+            .map((element) => MapEntry(element.source, element.errorMessage!)),
       );
 
   Map<String, List<String>> get enumValuesReversed =>

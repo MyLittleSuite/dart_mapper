@@ -73,7 +73,7 @@ abstract class AnyUnmappedEnumMapper {
 // Mapper 3: <ANY_UNMAPPED> with non-nullable return type should throw error.
 @ShouldThrow(
   '<ANY_UNMAPPED> requires a nullable return type. '
-  'Change the return type to a nullable enum type (e.g., TargetColor?).',
+  'Change the return type to a nullable type (e.g., TargetColor?).',
 )
 @Mapper()
 abstract class AnyUnmappedNonNullableEnumMapper {

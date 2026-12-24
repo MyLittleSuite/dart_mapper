@@ -53,6 +53,8 @@ abstract class AlertTypeMapper {
 
   @ValueMapping(target: '1', source: 'missingPhoneNumber')
   @ValueMapping(target: '2', source: 'missingEmail')
+  @ValueMapping(
+      source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
   int? toRaw(AlertType? raw);
 }
 

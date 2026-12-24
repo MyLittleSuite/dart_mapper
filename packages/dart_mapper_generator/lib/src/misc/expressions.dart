@@ -25,13 +25,16 @@
 
 import 'package:code_builder/code_builder.dart';
 import 'package:dart_mapper_generator/src/extensions/expression.dart';
+import 'package:dart_mapper_generator/src/misc/strings.dart';
 
 Expression throwArgumentError(String message) =>
     refer('ArgumentError').call([literal(message)]).thrown;
 
 Expression throwArgumentErrorNotNull(String name) => refer('ArgumentError')
     .property('notNull')
-    .call([literal('The argument \$$name must not be null.')]).thrown;
+    .call([
+      literal('The argument ${interpolate(name)} must not be null.'),
+    ]).thrown;
 
 Expression returnSwitch(
   Expression condition, {

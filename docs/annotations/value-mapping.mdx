@@ -13,6 +13,7 @@ Maps a specific enum constant from the source enum to a named constant in the ta
 const ValueMapping({
   required String source,
   required String target,
+  String? errorMessage,
 })
 ```
 
@@ -22,6 +23,7 @@ const ValueMapping({
 |-----------|------|-------------|
 | `source` | `String` | The name of the source enum constant, or a sentinel value (see below). |
 | `target` | `String` | The name of the target enum constant, or a sentinel value (see below). |
+| `errorMessage` | `String?` | The message of the error thrown by `ValueMapping.throwError`. Only allowed with that target. |
 
 ## Basic Usage
 
@@ -45,12 +47,14 @@ Unmapped source constants that share no matching name with any target constant p
 
 ## Sentinel Values
 
-Two sentinel strings have special meaning:
+`ValueMapping` declares the sentinel values with a special meaning:
 
 | Sentinel | Allowed in | Meaning |
 |----------|-----------|---------|
-| `<ANY_REMAINING>` | `source` | Matches all source constants not covered by an explicit `@ValueMapping`. |
-| `<ANY_UNMAPPED>` | `target` | Maps matched constants to `null` (only valid on methods with a nullable return type). |
+| `ValueMapping.anyRemaining` | `source` | Matches all source values not covered by an explicit `@ValueMapping` or by a matching name. |
+| `ValueMapping.anyUnmapped` | `source` | Like `anyRemaining`, to map to `null`: it requires a nullable return type, unless the target is `throwError`. |
+| `ValueMapping.nullValue` | `source`, `target` | As a source, matches a `null` input (the source type must be nullable). As a target, `null`. |
+| `ValueMapping.throwError` | `target` | Throws an `ArgumentError` when the source matches. |
 
 ### Map All Remaining to a Default
 
@@ -58,12 +62,12 @@ Two sentinel strings have special meaning:
 @Mapper()
 abstract class StatusMapper {
   @ValueMapping(source: 'confirmed', target: 'approved')
-  @ValueMapping(source: '<ANY_REMAINING>', target: 'unknown')
+  @ValueMapping(source: ValueMapping.anyRemaining, target: 'unknown')
   DisplayStatus toDisplayStatus(OrderStatus status);
 }
 ```
 
-All `OrderStatus` values except `confirmed` map to `DisplayStatus.unknown`.
+`OrderStatus` values other than `confirmed` map to `DisplayStatus.unknown`, unless `DisplayStatus` has a constant with the same name.
 
 ### Null-Out Unhandled Values
 
@@ -71,12 +75,54 @@ All `OrderStatus` values except `confirmed` map to `DisplayStatus.unknown`.
 @Mapper()
 abstract class StatusMapper {
   @ValueMapping(source: 'confirmed', target: 'approved')
-  @ValueMapping(source: '<ANY_REMAINING>', target: '<ANY_UNMAPPED>')
+  @ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
   DisplayStatus? toDisplayStatus(OrderStatus status);
 }
 ```
 
 Unhandled values map to `null`. The return type must be nullable.
+
+### Throw an Error
+
+```dart
+enum Status { paid, pending, unknown }
+
+@Mapper()
+abstract class StatusMapper {
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  String? toRaw(Status? status);
+}
+```
+
+`Status.unknown` throws an `ArgumentError`, while `null` still maps to `null`. `throwError` works:
+
+- with every source: a value, `anyRemaining`, `anyUnmapped`, or `nullValue` (which makes `null` an error even when the return type is nullable);
+- in every direction: enum to enum, enum to `String`/`int`, `String`/`int` to enum;
+- with nullable and non-nullable return types.
+
+Set `errorMessage` to replace the default message:
+
+```dart
+@ValueMapping(
+  source: 'unknown',
+  target: ValueMapping.throwError,
+  errorMessage: 'Status unknown cannot be serialized',
+)
+String? toRaw(Status? status);
+```
+
+The message is a literal string: `$` is escaped, and the input value is not interpolated.
+
+## Validation
+
+These configurations are build errors, in every mapping direction:
+
+- `anyRemaining` and `anyUnmapped` on the same method;
+- `anyUnmapped` with a non-nullable return type, unless its target is `throwError`;
+- a `nullValue` source with a non-nullable source type;
+- enum source values left unmapped, without `anyRemaining` or `anyUnmapped`. For an enum to `int` mapping, every value needs a `@ValueMapping`: there is no name to match;
+- `throwError` as a source;
+- `errorMessage` without the `throwError` target.
 
 ## Same-Name Convention
 

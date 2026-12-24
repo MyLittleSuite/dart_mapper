@@ -1,3 +1,7 @@
+## Unreleased
+
+- Feature: new `ValueMapping.throwError` target, which throws an `ArgumentError` for the matching source, and `ValueMapping.errorMessage` to customize its message (#144)
+
 ## 1.1.2
 
 - Bump version to keep in sync with dart_mapper_generator 1.1.2

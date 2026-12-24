@@ -33,5 +33,15 @@ String chainDot(Iterable<Object?> parts) =>
 
 String interpolate(Object object) {
   final string = object.toString();
-  return string.contains('.') ? '\${$string}' : '\$$string';
+  // `$name` stops at a `$`, so an identifier containing one needs the braces.
+  return string.contains('.') || string.contains(r'$')
+      ? '\${$string}'
+      : '\$$string';
 }
+
+/// Escapes [text] so that a non-raw string literal built from it evaluates to
+/// [text] itself. Quotes and `\n` are left to `code_builder`'s `literal`.
+String escapeLiteral(String text) => text
+    .replaceAll('\\', r'\\')
+    .replaceAll(r'$', r'\$')
+    .replaceAll('\r', r'\r');

@@ -31,6 +31,10 @@ final class DefinedMappingMethod extends BindableMappingMethod {
   final String? anyUnmappedTarget;
   final String? nullSourceTarget;
 
+  /// The custom `errorMessage` of the `@ValueMapping`s of the method, by source
+  /// (an enum value name, a raw value or a sentinel).
+  final Map<String, String> valueErrorMessages;
+
   const DefinedMappingMethod({
     required super.name,
     super.isOverride = false,
@@ -42,6 +46,7 @@ final class DefinedMappingMethod extends BindableMappingMethod {
     this.anyRemainingTarget,
     this.anyUnmappedTarget,
     this.nullSourceTarget,
+    this.valueErrorMessages = const {},
   });
 
   @override
@@ -55,6 +60,7 @@ final class DefinedMappingMethod extends BindableMappingMethod {
       'bindings: $bindings, '
       'anyRemainingTarget: $anyRemainingTarget, '
       'anyUnmappedTarget: $anyUnmappedTarget, '
-      'nullSourceTarget: $nullSourceTarget'
+      'nullSourceTarget: $nullSourceTarget, '
+      'valueErrorMessages: $valueErrorMessages'
       '}';
 }
