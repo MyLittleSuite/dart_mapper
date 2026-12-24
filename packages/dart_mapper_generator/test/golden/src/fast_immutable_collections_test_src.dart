@@ -916,3 +916,46 @@ abstract class FicSetsRepresentationMapper {
   FicSetsTargetDto toTarget(FicSetsSourceDto dto);
   FicSetsSourceDto toSource(FicSetsTargetDto dto);
 }
+
+class FicNullableMaps {
+  final Map<String, int>? plain;
+  final BuiltMap<String, int>? built;
+  final IMap<String, int>? shared;
+
+  const FicNullableMaps(this.plain, this.built, this.shared);
+}
+
+class FicRequiredMaps {
+  final IMap<String, int> plain;
+  final IMap<String, int> built;
+  final IMap<String, int> shared;
+
+  const FicRequiredMaps({
+    required this.plain,
+    required this.built,
+    required this.shared,
+  });
+}
+
+@ShouldGenerate(
+  r'''class FicMapFallbackMapperImpl extends FicMapFallbackMapper {
+  FicMapFallbackMapperImpl();
+
+  @override
+  FicRequiredMaps convert(FicNullableMaps dto) {
+    return FicRequiredMaps(
+      plain: dto.plain?.toIMap() ?? const IMap<String, int>.empty(),
+      built: dto.built?.asMap().toIMap() ?? const IMap<String, int>.empty(),
+      shared: dto.shared ?? const IMap<String, int>.empty(),
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicMapFallbackMapper {
+  @Mapping(target: 'plain', defaultValue: 'const IMap<String, int>.empty()')
+  @Mapping(target: 'built', defaultValue: 'const IMap<String, int>.empty()')
+  @Mapping(target: 'shared', defaultValue: 'const IMap<String, int>.empty()')
+  FicRequiredMaps convert(FicNullableMaps dto);
+}

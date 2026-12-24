@@ -41,6 +41,20 @@ class DefaultExpressionFactory extends ExpressionFactory {
       return super.basic(context);
     }
 
+    // An IMap default belongs to the converted result, not the source map.
+    if (context.expressionMappingMethod == null && context.field is MapField) {
+      final deferDefault = context.counterpartField.type.isFicIMap &&
+          context.defaultValue != null;
+      final converted = _createMap(
+        context,
+        context.field as MapField,
+        super.basic(context, applyDefault: !deferDefault),
+      );
+      return deferDefault
+          ? converted.ifNullThen(CodeExpression(Code(context.defaultValue!)))
+          : converted;
+    }
+
     final basicExpression = super.basic(context);
 
     // Dynamic fields use direct assignment, no conversion. `Object` sources
@@ -57,9 +71,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     }
 
     if (context.expressionMappingMethod == null) {
-      if (context.field is MapField) {
-        return _createMap(context, context.field as MapField);
-      } else if (context.field is IterableField) {
+      if (context.field is IterableField) {
         return _createIterable(context);
       } else if ((context.field is NestedField ||
               context.field is EnumField ||
@@ -75,8 +87,8 @@ class DefaultExpressionFactory extends ExpressionFactory {
   Expression _createMap(
     ExpressionContext context,
     MapField field,
+    Expression basicExpression,
   ) {
-    final basicExpression = super.basic(context);
     final extra = context.extraMappingMethod;
     final sourceType = field.type;
     final targetType = context.counterpartField.type;

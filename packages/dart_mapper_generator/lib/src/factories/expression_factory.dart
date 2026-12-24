@@ -79,7 +79,7 @@ abstract class ExpressionFactory {
 
   Expression create(ExpressionContext context);
 
-  Expression basic(ExpressionContext context) {
+  Expression basic(ExpressionContext context, {bool applyDefault = true}) {
     // Expression handling: highest priority — emit verbatim Dart expression.
     if (context.expression != null) {
       return CodeExpression(Code(resolveExpression(context.expression!)));
@@ -139,7 +139,7 @@ abstract class ExpressionFactory {
     }
 
     // defaultValue handling: wrap with ?? after callable/transformation.
-    if (context.defaultValue != null) {
+    if (applyDefault && context.defaultValue != null) {
       final defaultExpr = context.counterpartField.type.isDartCoreString
           ? literalString(context.defaultValue!)
           : CodeExpression(Code(context.defaultValue!));
