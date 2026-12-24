@@ -31,6 +31,7 @@ import 'package:dart_mapper_example/built_value/models/alert_info.dart'
 import 'package:dart_mapper_example/built_value/models/built_enum.dart';
 import 'package:dart_mapper_example/built_value/models/enum_defaults_item.dart';
 import 'package:dart_mapper_example/built_value/models/map_item.dart';
+import 'package:dart_mapper_example/built_value/models/object_item.dart';
 import 'package:dart_mapper_example/built_value/models/review.dart';
 import 'package:dart_mapper_example/built_value/models/review_dto.dart';
 import 'package:dart_mapper_example/built_value/models/user.dart';
@@ -52,6 +53,8 @@ abstract class AlertTypeMapper {
 
   @ValueMapping(target: '1', source: 'missingPhoneNumber')
   @ValueMapping(target: '2', source: 'missingEmail')
+  @ValueMapping(
+      source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
   int? toRaw(AlertType? raw);
 }
 
@@ -108,16 +111,22 @@ abstract class BuiltValueMapperWithUses {
   ReviewDTO toReviewDTO(Review review);
 }
 
-UserDTOBuilder? _mapUserManually(dynamic user) {
-  return UserDTOBuilder()..replace(UserDTO((b) => b..id = user.id));
+UserDTOBuilder? _mapUserManually(User? user) {
+  return user == null
+      ? null
+      : (UserDTOBuilder()..replace(UserDTO((b) => b..id = user.id)));
 }
 
-ListBuilder<UserDTO>? _mapUserManuallyList(dynamic user) {
-  return ListBuilder([UserDTO((b) => b..id = user.id)]);
+ListBuilder<UserDTO>? _mapUserManuallyList(List<User>? users) {
+  return ListBuilder([
+    for (final user in users ?? <User>[]) UserDTO((b) => b..id = user.id),
+  ]);
 }
 
-SetBuilder<UserDTO>? _mapUserManuallySet(dynamic user) {
-  return SetBuilder([UserDTO((b) => b..id = user.id)]);
+SetBuilder<UserDTO>? _mapUserManuallySet(Set<User>? users) {
+  return SetBuilder([
+    for (final user in users ?? <User>{}) UserDTO((b) => b..id = user.id),
+  ]);
 }
 
 @Mapper()
@@ -142,7 +151,8 @@ abstract class BVAnyRemainingStatusMapper {
 abstract class BVAnyUnmappedStatusMapper {
   const BVAnyUnmappedStatusMapper();
 
-  @ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
+  @ValueMapping(
+      source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
   BVTargetStatus? convert(BVSourceStatus source);
 }
 
@@ -160,4 +170,22 @@ abstract class BVMapMapper {
   BVMapTarget toTarget(BVMapSource source);
 
   BVMapSource toSource(BVMapTarget target);
+}
+
+/// Converts `Object` sources, see https://github.com/MyLittleSuite/dart_mapper/issues/137
+@Mapper()
+abstract class BVObjectConverterMapper {
+  const BVObjectConverterMapper();
+
+  String stringify(Object value) => value.toString();
+
+  BVObjectInner toInner(Object value) =>
+      BVObjectInner((b) => b..name = value.toString());
+}
+
+@Mapper(uses: {BVObjectConverterMapper})
+abstract class BVObjectMapper {
+  const BVObjectMapper();
+
+  BVObjectTarget toTarget(BVObjectSource source);
 }

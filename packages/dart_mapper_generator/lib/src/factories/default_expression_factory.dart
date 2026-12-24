@@ -43,8 +43,16 @@ class DefaultExpressionFactory extends ExpressionFactory {
 
     final basicExpression = super.basic(context);
 
-    // Dynamic fields use direct assignment, no conversion
+    // Dynamic fields use direct assignment, no conversion. `Object` sources
+    // are assigned directly too, unless a mapper method converts them
+    // (e.g. `String stringify(Object value)`).
     if (context.field is DynamicField) {
+      if (context.expressionMappingMethod == null &&
+          context.extraMappingMethod != null &&
+          context.field.type.isDartCoreObject) {
+        return _mapFieldWithMethod(context, context.extraMappingMethod!);
+      }
+
       return basicExpression;
     }
 
@@ -204,7 +212,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
             changesSets
         ? map.property('map').call([
             _entryClosure(
-              _setOf(context, setType, _convertSet(context, refer('value'))),
+              _collectionOf(context, setType, _convertSet(context, refer('value'))),
             ),
           ])
         : map;
@@ -350,8 +358,8 @@ class DefaultExpressionFactory extends ExpressionFactory {
       !type.isDartCoreIterable &&
       !(immutable ? type.isFicISet : type.isDartCoreSet);
 
-  /// The [items] as a set of the [type] given, a `Set` when it is unknown.
-  Expression _setOf(
+  /// The [items] as the collection [type] requested, a `Set` when it is unknown.
+  Expression _collectionOf(
     ExpressionContext context,
     DartType? type,
     Expression items,
@@ -362,7 +370,11 @@ class DefaultExpressionFactory extends ExpressionFactory {
       return items.property('toISet').call([]);
     } else if (type.isDartCoreIterable) {
       return items;
-    } else if (!type.isBuiltSet && !type.isFicListSet) {
+    } else if (type.isDartCoreList) {
+      return items.property('toList').call([]);
+    } else if (type.isFicIList) {
+      return items.property('toIList').call([]);
+    } else if (!type.isBuiltSet && !type.isBuiltList && !type.isFicListSet) {
       return items.property('toSet').call([]);
     }
 

@@ -53,3 +53,14 @@ enum PrimaryTargetColor {
   green,
   blue,
 }
+
+enum PaymentStatus {
+  paid,
+  pending,
+  unknown,
+}
+
+enum PaymentStatusDto {
+  paid,
+  pending,
+}

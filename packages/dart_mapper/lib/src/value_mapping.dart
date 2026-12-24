@@ -28,11 +28,22 @@ class ValueMapping {
   static const String anyUnmapped = '<ANY_UNMAPPED>';
   static const String nullValue = '<NULL>';
 
+  /// As a [target], makes the generated code throw an [ArgumentError] when the
+  /// [source] matches. It works with every [source], [anyRemaining],
+  /// [anyUnmapped] and [nullValue] included, and with nullable and
+  /// non-nullable return types. It cannot be used as a [source].
+  static const String throwError = '<THROW_ERROR>';
+
   final String target;
   final String source;
+
+  /// The literal message of the [ArgumentError] thrown by [throwError],
+  /// replacing the default one. Only allowed when [target] is [throwError].
+  final String? errorMessage;
 
   const ValueMapping({
     required this.target,
     required this.source,
+    this.errorMessage,
   });
 }

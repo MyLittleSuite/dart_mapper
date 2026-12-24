@@ -271,6 +271,20 @@ void main() async {
   );
   testAnnotatedElements<Mapper>(subclassMappingErrorReader, generator);
 
+  // Group: Discriminator-based subclass mapping (Map <-> class hierarchy)
+  final discriminatorReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'discriminator_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(discriminatorReader, generator);
+
+  // Group: Discriminator-based subclass mapping errors
+  final discriminatorErrorReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'discriminator_error_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(discriminatorErrorReader, generator);
+
   // Group: InheritConfiguration / InheritInverseConfiguration
   final inheritConfigReader = await initializeLibraryReaderForDirectory(
     'test/golden/src',
@@ -426,12 +440,77 @@ void main() async {
   );
   testAnnotatedElements<Mapper>(toMapCodeRabbitErrorReader, generator);
 
-  // Group: collections of fast_immutable_collections (#93)
-  final ficReader = await initializeLibraryReaderForDirectory(
+  // Group: validation of qualifiedBy and of comma-separated method sources
+  final qualifiedByValidationReader = await initializeLibraryReaderForDirectory(
     'test/golden/src',
-    'fast_immutable_collections_test_src.dart',
+    'qualified_by_validation_test_src.dart',
   );
-  testAnnotatedElements<Mapper>(ficReader, generator);
+  testAnnotatedElements<Mapper>(qualifiedByValidationReader, generator);
+
+  // Group: comma-separated sources resolved through mapper methods
+  final multiSourceMethodReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'multi_source_method_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(multiSourceMethodReader, generator);
+
+  // Group: comma-separated sources and qualifiedBy on built_value targets
+  final builtMultiSourceReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'built_multi_source_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(builtMultiSourceReader, generator);
+
+  // Group: comma-separated sources resolved by a mapper method and qualifiedBy
+  // in Map -> class and class -> Map mappings
+  final mapMultiSourceMethodReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'map_multi_source_method_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(mapMultiSourceMethodReader, generator);
+
+  // Group: method parameters used as sources
+  final parameterSourceReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'parameter_source_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(parameterSourceReader, generator);
+
+  // Group: qualifiedBy
+  final qualifiedByReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'qualified_by_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(qualifiedByReader, generator);
+
+  // Group: mapper methods with @SubclassMapping dispatch methods
+  final discriminatorMapperMethodsReader =
+      await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'discriminator_mapper_methods_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(discriminatorMapperMethodsReader, generator);
+
+  // Group: ValueMapping.throwError, every direction and nullability
+  final throwErrorMatrixReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'throw_error_matrix_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(throwErrorMatrixReader, generator);
+
+  // Group: ValueMapping.throwError, errorMessage and special cases
+  final throwErrorReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'throw_error_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(throwErrorReader, generator);
+
+  // Group: @ValueMapping validation errors, every direction
+  final enumValidationErrorReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'enum_validation_error_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(enumValidationErrorReader, generator);
 
   // Group: collections of fast_immutable_collections imported with a prefix
   final ficAliasReader = await initializeLibraryReaderForDirectory(
@@ -439,4 +518,13 @@ void main() async {
     'fast_immutable_collections_alias_test_src.dart',
   );
   testAnnotatedElements<Mapper>(ficAliasReader, generator);
+
+  // Keep the fixture importing both built_collection and FIC last so older
+  // analyzer versions can resolve both libraries during lazy evaluation.
+  // Group: collections of fast_immutable_collections (#93)
+  final ficReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'fast_immutable_collections_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(ficReader, generator);
 }

@@ -117,6 +117,14 @@ ItemMapDto toDto(ItemMap source) {
 }
 ```
 
+### `Object` and `dynamic` Elements
+
+`Object` and `dynamic` have no properties to map, so elements and values of these types (`List<Object>`, `Map<String, Object>`, `Map<String, dynamic>`) are copied as they are:
+
+```dart
+metadata: source.metadata.map((key, value) => MapEntry(key, value)),
+```
+
 ## Built Collections (built_collection)
 
 `BuiltList<T>`, `BuiltSet<T>`, and `BuiltMap<K, V>` are treated like their standard Dart equivalents. The generator converts between standard and built collections as needed:

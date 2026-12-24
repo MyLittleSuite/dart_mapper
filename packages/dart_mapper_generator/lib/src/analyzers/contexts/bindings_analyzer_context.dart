@@ -30,6 +30,7 @@ import 'package:dart_mapper_generator/src/exceptions/invalid_mapping_combination
 import 'package:dart_mapper_generator/src/extensions/annotations.dart';
 import 'package:dart_mapper_generator/src/misc/nested_targets.dart';
 import 'package:dart_mapper_generator/src/models/annotations/resolved_mapping.dart';
+import 'package:dart_mapper_generator/src/models/annotations/resolved_value_mapping.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/callable_mapping_method.dart';
 
 class BindingsAnalyzerContext extends MethodAnalyzerContext {
@@ -78,6 +79,17 @@ class BindingsAnalyzerContext extends MethodAnalyzerContext {
             .where((annotation) => annotation.constant != null)
             .map(
               (annotation) => MapEntry(annotation.target, annotation.constant!),
+            ),
+      );
+
+  /// The `qualifiedBy` of every target that sets one (`'method'` or
+  /// `'Class.method'`), inherited ones included.
+  Map<String, String> get qualifiedByMap => Map.fromEntries(
+        _renamingMappings
+            .where((annotation) => annotation.qualifiedBy != null)
+            .map(
+              (annotation) =>
+                  MapEntry(annotation.target, annotation.qualifiedBy!),
             ),
       );
 
@@ -147,11 +159,28 @@ class BindingsAnalyzerContext extends MethodAnalyzerContext {
         constant: first((a) => a.constant),
         expression: first((a) => a.expression),
         conditionExpression: first((a) => a.conditionExpression),
+        qualifiedBy: first((a) => a.qualifiedBy),
       );
     });
   }
 
   void _validateMappingCombination(ResolvedMapping annotation) {
+    if (annotation.qualifiedBy != null) {
+      final conflicting = [
+        if (annotation.callable != null) 'callable',
+        if (annotation.expression != null) 'expression',
+        if (annotation.constant != null) 'constant',
+        if (annotation.ignore) 'ignore',
+      ];
+      if (conflicting.isNotEmpty) {
+        throw InvalidMappingCombinationError(
+          target: annotation.target,
+          conflictDescription:
+              'qualifiedBy cannot be combined with ${conflicting.first}',
+          element: method,
+        );
+      }
+    }
     if (annotation.constant != null) {
       if (annotation.source != null) {
         throw InvalidMappingCombinationError(
@@ -240,11 +269,16 @@ class BindingsAnalyzerContext extends MethodAnalyzerContext {
     }
   }
 
+  /// Rejects the settings that cannot be combined with a comma-separated
+  /// source. A comma-separated source without `callable` is resolved through
+  /// a mapper method (see `MethodSignatureLookup`), whose result is never
+  /// unwrapped, so `forceNonNull` has no meaning there.
   void validateCommaSeparatedSource() {
-    for (final annotation in _renamingMappings) {
+    for (final annotation in _combinedByTarget(_renamingMappings)) {
       if (annotation.source != null &&
           annotation.source!.contains(',') &&
-          annotation.callable == null) {
+          annotation.callable == null &&
+          annotation.forceNonNull) {
         throw InvalidCommaSeparatedSourceError(
           target: annotation.target,
           element: method,
@@ -263,10 +297,20 @@ class BindingsAnalyzerContext extends MethodAnalyzerContext {
       .map((annotation) => annotation.target)
       .toSet();
 
+  Iterable<ResolvedValueMapping> get valueMappings =>
+      ValueMappingAnnotation.load(method);
+
   Map<String, String> get enumValues => Map.fromEntries(
-        ValueMappingAnnotation.load(method).map(
+        valueMappings.map(
           (element) => MapEntry(element.source, element.target),
         ),
+      );
+
+  /// The custom `errorMessage` of every source that sets one.
+  Map<String, String> get valueErrorMessages => Map.fromEntries(
+        valueMappings
+            .where((element) => element.errorMessage != null)
+            .map((element) => MapEntry(element.source, element.errorMessage!)),
       );
 
   Map<String, List<String>> get enumValuesReversed =>

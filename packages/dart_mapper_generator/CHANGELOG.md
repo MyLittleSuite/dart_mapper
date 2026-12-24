@@ -1,4 +1,4 @@
-## 1.3.0
+## Unreleased
 
 - Feature: support for the collections of [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections): `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet` and `ListMap` fields are mapped to and from `dart:core` and built collections, in standard, Freezed and Built Value classes, and in class ↔ `Map` mappings (`IList`, `ISet`, `IMap`). Immutable collections of the same type are shared instead of being copied (#93)
 - Feature: a hand-written method converting a whole map (`IMap<K, B> convert(Map<K, A> map)`) is called as it is, as for iterables
@@ -8,17 +8,29 @@
 - Fix: import prefixes are applied in the mappings of Built Value targets
 - Fix: `BuiltList`, `BuiltSet` and `BuiltMap` fields of standard and Freezed classes are built (`BuiltList.of(...)`) instead of receiving a `List` or a `Map`
 - Fix: the items of the sets of an `IMapOfSets` are converted from and to `Map<K, Set<V>>`, `IMap<K, ISet<V>>`, `ListMap` and `BuiltMap` too, and these targets are constructed instead of receiving the `IMapOfSets`
-- Fix: the sets of an `IMapOfSets` are converted to the set type of the target map (`IMap<K, Set<V>>`, `Map<K, ISet<V>>`) and left as they are for an `Iterable` one
+- Fix: the sets of an `IMapOfSets` are converted to the set type of the target map (`IMap<K, Set<V>>`, `Map<K, ISet<V>>`) or to `List`, `IList` or `BuiltList` values, and left unchanged for `Iterable`
 - Fix: the default of an `IMap` field read from a `Map` is applied after the conversion of the source map
+- Feature: `@ValueMapping(target: ValueMapping.throwError)` generates `throw ArgumentError(...)` for the matching source, in every direction (enum → enum, enum → `String`/`int`/..., `String`/`int`/... → enum), with nullable and non-nullable return types. It works with a specific value, `anyRemaining`, `anyUnmapped` and `nullValue`; `errorMessage` replaces the default message (#144)
+- Breaking (build error only): the validations of enum → enum mappings now apply to enum → `String`/`int`/... and `String`/`int`/... → enum as well. Mappers with an invalid configuration that used to compile must be adjusted (#144):
+  - `<ANY_REMAINING>` and `<ANY_UNMAPPED>` on the same method
+  - `<ANY_UNMAPPED>` with a non-nullable return type, unless the target is `<THROW_ERROR>`
+  - `<NULL>` source with a non-nullable source type
+  - enum values left unmapped without a fallback, e.g. an enum → `int?` method that maps only some values: add `@ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)` to keep returning `null` for the others
+- New build errors: `<THROW_ERROR>` as a source, and `errorMessage` without the `<THROW_ERROR>` target (#144)
+- Fix: in `String` → enum mappings, an explicit `@ValueMapping` source wins over the enum value with the same name, instead of depending on the order of declaration (#144)
+- Fix: in `String` → enum mappings, a `<NULL>` source is no longer also matched as the string `'<NULL>'`, and no longer disables the name matching of its target (#144)
+- Fix: the default error of enum → `String`/`int`/... mappings names the source enum instead of the raw type (`Unknown value for enum Status` instead of `Unknown value for enum String`) (#144)
+- Fix: numeric-looking values of `String` ↔ enum mappings are generated as strings (`'1'`) instead of numbers (`1`) (#144)
+- Fix: static aliases of an enum (`static const alias = Status.paid;`) are no longer reported as unmapped source values (#144)
+- Fix: enum mapping methods whose parameter name contains `$` generate valid error messages (#144)
 
-## 1.2.1
+## 1.1.2
 
-- Fix: the constructor that builds the target no longer depends on the order of declaration. Public constructors are preferred over private ones (a Freezed class without fields, with `const Foo._()` next to `const factory Foo()`, is built with `Foo()`), factories over generative constructors of abstract classes, then the most parameters and the unnamed constructor. A target whose only constructors are private to another library raises `InaccessibleConstructorError` instead of generating code that does not compile (#117)
+- Fix: fields typed `Object`, and collections or maps whose elements/values are `Object` (e.g. `Map<String, Object>`), are assigned as they are, like `dynamic`, instead of being replaced by a new `Object()` through a generated `_mapObjectToObject` method. A mapper method that converts an `Object` source (e.g. `String stringify(Object value)`) is still called (#137)
 
-## 1.2.0
+## 1.1.1
 
-- Feature: target dot notation builds nested target objects in class → class and Map → class mappings (`@Mapping(source: 'street', target: 'address.street')` generates `address: Address(street: ...)`), at any depth and with every `@Mapping` option. `@InheritInverseConfiguration` of a class → Map method flattening a nested source now builds the nested object (#118)
-- Breaking (build error only): `MapTargetDotNotationUnsupportedError` is removed; invalid dotted targets of a class target raise `InvalidNestedTargetError`. Dotted targets on class → class methods, previously ignored, now build nested objects
+- Compatibility: `build` is now allowed up to `<6.0.0`, so the generator can be used with `build_runner >=2.17.1` (which requires `build ^5.0.0`)
 
 ## 1.1.0
 
@@ -26,10 +38,23 @@
 - Feature: raw `Map`, `Map<Object?, Object?>` and `Map<dynamic, dynamic>` sources (Firebase Realtime Database)
 - Feature: nested classes, collections of classes, `Map<K, X>` fields, enums (by name) and `double` (read via `num`) in map conversions
 - Feature: converters via `@Mapper(uses: ...)` and declared methods (e.g. `DateTime` ↔ epoch milliseconds)
-- Feature: dot notation on map sources, and target dot notation building nested maps (class → Map)
-- Feature: multi-source Map → class methods (e.g. `fromRealtime(Map map, String id)`)
+- Feature: dot notation on map sources, and multi-source Map → class methods (e.g. `fromRealtime(Map map, String id)`)
 - Feature: `@InheritConfiguration` / `@InheritInverseConfiguration` across mapping directions
-- Known limitations: sealed/discriminator targets (#119), collection-level mapping methods (#120)
+- Feature: target dot notation builds nested target objects in class → class, Map → class and class → Map mappings (`@Mapping(source: 'street', target: 'address.street')` generates `address: Address(street: ...)`), at any depth and with every `@Mapping` option. `@InheritInverseConfiguration` of a class → Map method flattening a nested source builds the nested object (#118)
+- Behavior change: dotted targets on class → class methods, previously ignored, now build nested objects; invalid dotted targets of a class target raise `InvalidNestedTargetError`
+- Feature: Map ↔ sealed/abstract class hierarchy mapping via a discriminator, integrated with `@SubclassMapping`. The key is declared with `@DiscriminatorKey` and the value per subclass with `@SubclassMapping(discriminatorValue: ...)`; values can be `String`, `int`, `double`, `num`, `bool` or enum constants (stored by name). Map → class generates a switch with a wildcard arm throwing `ArgumentError` on unknown values; class → Map writes the discriminator last (overriding a same-named key produced by the delegate) (#119)
+- Feature: `@InheritInverseConfiguration` / `@InheritConfiguration` inherit `@DiscriminatorKey` and `@SubclassMapping`s (the inverse swaps source/target and keeps the values), for Map ↔ class hierarchies and class ↔ class
+- Feature: sealed/abstract typed fields nested in a Map ↔ class mapping (e.g. `List<Shape>`) are converted through the declared dispatch method
+- Feature: a comma-separated `source` without `callable` is resolved through a mapper method: the generator looks (`uses` mappers first, then the mapper itself) for a method whose parameters accept the sources in order and whose return type fits the target. Works in class, Map (class ↔ Map) and Built Value mappings; source dot notation, target dot notation, `defaultValue` and `conditionExpression` apply to the call. Nullability is strict: a nullable source needs a nullable parameter (#126)
+- Feature: `@Mapping(qualifiedBy: ...)` picks the method by name (`'method'` or `'Class.method'`) for comma-separated sources and for single-source converters (also in Map mappings, where it resolves `AmbiguousMapConverterError`)
+- Among several matching methods, the ones returning exactly the target type win over the ones returning a subtype, so a `@SubclassMapping` dispatch method is chosen over its delegates; `qualifiedBy` also picks among several dispatch methods of the same sealed type
+- Feature: method parameters are sources: a parameter binds to the target property with the same name and can be named in `source`, also in a comma-separated list. `SettingsDTO fromCreate(CreateSettings from, String id)` needs no `expression: 'id'`. Precedence: explicit `@Mapping`, then property of a source parameter, then parameter name
+- Feature: new build errors `NoMatchingMappingMethodError` (lists the rejected candidates with the reason), `AmbiguousMappingMethodError` (suggests `qualifiedBy`) and `UnknownQualifiedMethodError` (lists the available methods); compile-time errors for invalid discriminator configurations (missing or empty key, missing/forbidden/duplicate/mixed/unsupported values, wrong side given, missing delegate); `FromMapTargetNotInstantiableError` hints at `@DiscriminatorKey` + `@SubclassMapping` for sealed/abstract targets of a Map → class method
+- Breaking (build error only): `forceNonNull` on a comma-separated `source` without `callable` is an error; `qualifiedBy` combined with `callable`, `expression`, `constant` or `ignore` raises `InvalidMappingCombinationError`
+- Fix: the constructor that builds the target no longer depends on the order of declaration. Public constructors are preferred over private ones (a Freezed class without fields, with `const Foo._()` next to `const factory Foo()`, is built with `Foo()`), factories over generative constructors of abstract classes, then the most parameters and the unnamed constructor. A target whose only constructors are private to another library raises `InaccessibleConstructorError` instead of generating code that does not compile (#117)
+- Compatibility: `analyzer` is now allowed up to `<15.0.0`, so the generator works alongside `freezed ^4` (which requires `analyzer >=13`/`>=14`). The unnamed constructor, reported as `Class.new` by `analyzer` 14, is still emitted as `Class` (and `ClassBuilder` for Built Value); generated code is unchanged
+- Docs: callable examples show typed parameters instead of `dynamic`; new "Mapper Methods as Sources" and Map mapping guides
+- Known limitation: collection-level mapping methods (#120)
 
 ## 1.0.10
 

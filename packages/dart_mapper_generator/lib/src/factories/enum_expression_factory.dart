@@ -63,7 +63,10 @@ class EnumExpressionFactory extends ExpressionFactory {
       }
 
       final name = context.field.name;
-      return literal(num.tryParse(name) ?? name.replaceAll(r'$', r'\$'));
+      // A numeric-looking String ('1') is still a String.
+      final number =
+          context.field.type.isDartCoreString ? null : num.tryParse(name);
+      return literal(number ?? name.replaceAll(r'$', r'\$'));
     }
 
     if (context.field.type.isEnum) {

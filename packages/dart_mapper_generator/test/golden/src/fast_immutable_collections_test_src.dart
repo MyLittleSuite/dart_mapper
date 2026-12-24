@@ -831,11 +831,18 @@ class FicSetsSourceDto {
   final IMapOfSets<String, int> widened;
   final IMapOfSets<String, int> listMap;
 
+  final IMapOfSets<String, int> lists;
+  final IMapOfSets<String, int> immutableLists;
+  final IMapOfSets<String, int> builtLists;
+
   const FicSetsSourceDto({
     required this.immutable,
     required this.plain,
     required this.widened,
     required this.listMap,
+    required this.lists,
+    required this.immutableLists,
+    required this.builtLists,
   });
 }
 
@@ -845,11 +852,18 @@ class FicSetsTargetDto {
   final Map<String, Iterable<int>> widened;
   final ListMap<String, Iterable<int>> listMap;
 
+  final Map<String, List<int>> lists;
+  final IMap<String, IList<int>> immutableLists;
+  final BuiltMap<String, BuiltList<int>> builtLists;
+
   const FicSetsTargetDto({
     required this.immutable,
     required this.plain,
     required this.widened,
     required this.listMap,
+    required this.lists,
+    required this.immutableLists,
+    required this.builtLists,
   });
 }
 
@@ -868,6 +882,30 @@ class FicSetsTargetDto {
       ),
       widened: dto.widened.unlock,
       listMap: ListMap.of(dto.listMap.unlock),
+      lists: dto.lists.unlock.map(
+        (key, value) => MapEntry(key, value.toList()),
+      ),
+      immutableLists: dto.immutableLists.asIMap().map(
+        (key, value) => MapEntry(key, value.toIList()),
+      ),
+      builtLists: BuiltMap.of(
+        dto.builtLists.unlock.map(
+          (key, value) => MapEntry(key, BuiltList.of(value)),
+        ),
+      ),
+    );
+  }
+
+  @override
+  FicSetsSourceDto toSource(FicSetsTargetDto dto) {
+    return FicSetsSourceDto(
+      immutable: IMapOfSets(dto.immutable.unlockView),
+      plain: IMapOfSets(dto.plain),
+      widened: IMapOfSets(dto.widened),
+      listMap: IMapOfSets(dto.listMap),
+      lists: IMapOfSets(dto.lists),
+      immutableLists: IMapOfSets(dto.immutableLists.unlockView),
+      builtLists: IMapOfSets(dto.builtLists.asMap()),
     );
   }
 }''',
@@ -876,4 +914,5 @@ class FicSetsTargetDto {
 @Mapper()
 abstract class FicSetsRepresentationMapper {
   FicSetsTargetDto toTarget(FicSetsSourceDto dto);
+  FicSetsSourceDto toSource(FicSetsTargetDto dto);
 }

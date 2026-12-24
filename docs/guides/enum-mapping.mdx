@@ -98,6 +98,61 @@ abstract class ColorMapper {
 
 When `source` is `null`, the mapper returns `PrimaryColor.blue`.
 
+## Throwing an Error with `ValueMapping.throwError`
+
+Use `ValueMapping.throwError` as the target of a value that must never be mapped, for example one that only exists inside the app:
+
+```dart
+enum Status { paid, pending, unknown }
+
+@Mapper()
+abstract class StatusMapper {
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  String? toRaw(Status? status);
+}
+```
+
+Generated:
+
+```dart
+@override
+String? toRaw([Status? status]) {
+  return switch (status) {
+    null => null,
+    Status.paid => 'paid',
+    Status.pending => 'pending',
+    Status.unknown => throw ArgumentError(
+      'Unknown value for enum Status: {$status}',
+    ),
+    // ignore:unreachable_switch_case
+    _ => null,
+  };
+}
+```
+
+It works in every direction (enum to enum, enum to `String` or `int`, and back) and with every source. This mapper rejects `null` and any string that is not a `Status`, with custom messages:
+
+```dart
+@Mapper()
+abstract class StatusMapper {
+  @ValueMapping(
+    source: ValueMapping.nullValue,
+    target: ValueMapping.throwError,
+    errorMessage: 'The status is missing',
+  )
+  @ValueMapping(
+    source: ValueMapping.anyRemaining,
+    target: ValueMapping.throwError,
+    errorMessage: 'Not a valid status',
+  )
+  Status? fromRaw(String? raw);
+}
+```
+
+`anyRemaining` and `anyUnmapped` only apply to values without a `@ValueMapping` and without a matching name. When mapping an enum to a `String` every value matches by name, so they never apply: list each value that must throw.
+
+`@InheritConfiguration` copies `@Mapping` annotations only: repeat the `@ValueMapping`s on each enum method.
+
 ## Enum to String
 
 Map an enum to its string name automatically — no annotations needed:
@@ -137,6 +192,8 @@ abstract class PriorityMapper {
   int priorityToInt(Priority source);
 }
 ```
+
+Every enum value needs a `@ValueMapping`, or a fallback with `ValueMapping.anyRemaining` / `ValueMapping.anyUnmapped`; otherwise the build fails.
 
 ## Int to Enum
 

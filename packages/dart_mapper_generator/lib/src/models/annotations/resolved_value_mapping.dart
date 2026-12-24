@@ -26,15 +26,18 @@
 class ResolvedValueMapping {
   final String target;
   final String source;
+  final String? errorMessage;
 
   const ResolvedValueMapping({
     required this.target,
     required this.source,
+    this.errorMessage,
   });
 
   @override
   String toString() => 'ResolvedValueMapping{'
       'target: $target, '
-      'source: $source'
+      'source: $source, '
+      'errorMessage: $errorMessage'
       '}';
 }
