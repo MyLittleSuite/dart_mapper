@@ -330,7 +330,7 @@ abstract class BmDotStrictMapper {
   BmOrderField orderFieldOf([String? value]) {
     return switch (value) {
       null => BmOrderField.name,
-      '<NULL>' => BmOrderField.name,
+      'name' => BmOrderField.name,
       'date' => BmOrderField.date,
       // ignore:unreachable_switch_case
       _ => BmOrderField.name,

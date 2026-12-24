@@ -490,4 +490,25 @@ void main() async {
     'discriminator_mapper_methods_test_src.dart',
   );
   testAnnotatedElements<Mapper>(discriminatorMapperMethodsReader, generator);
+
+  // Group: ValueMapping.throwError, every direction and nullability
+  final throwErrorMatrixReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'throw_error_matrix_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(throwErrorMatrixReader, generator);
+
+  // Group: ValueMapping.throwError, errorMessage and special cases
+  final throwErrorReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'throw_error_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(throwErrorReader, generator);
+
+  // Group: @ValueMapping validation errors, every direction
+  final enumValidationErrorReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'enum_validation_error_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(enumValidationErrorReader, generator);
 }

@@ -65,7 +65,7 @@ class MsSettings {
   MsOrderField from([String? value]) {
     return switch (value) {
       null => MsOrderField.name,
-      '<NULL>' => MsOrderField.name,
+      'name' => MsOrderField.name,
       'date' => MsOrderField.date,
       // ignore:unreachable_switch_case
       _ => MsOrderField.name,
@@ -78,7 +78,7 @@ class MsSettings {
       MsOrderField.name => 'name',
       MsOrderField.date => 'date',
       // ignore:unreachable_switch_case
-      _ => throw ArgumentError('Unknown value for enum String: {$field}'),
+      _ => throw ArgumentError('Unknown value for enum MsOrderField: {$field}'),
     };
   }
 }''',

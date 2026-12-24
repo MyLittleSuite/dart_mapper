@@ -23,6 +23,7 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+import 'package:analyzer/dart/element/element.dart';
 import 'package:dart_mapper/dart_mapper.dart';
 import 'package:dart_mapper_generator/src/analyzers/analyzer.dart';
 import 'package:source_gen/source_gen.dart' show InvalidGenerationSourceError;
@@ -39,6 +40,13 @@ import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/instance.dart';
 
 class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
+  /// The sources that are not values of the source type.
+  static const _sourceSentinels = {
+    ValueMapping.anyRemaining,
+    ValueMapping.anyUnmapped,
+    ValueMapping.nullValue,
+  };
+
   @override
   List<Binding> analyze(AnalyzerContext context) {
     if (context is! BindingsAnalyzerContext) {
@@ -54,6 +62,8 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
 
     final sourceType = context.method.formalParameters.first.type;
     final targetType = context.method.returnType;
+
+    _validateValueMappings(context);
 
     if (targetType.isEnum && sourceType.isEnum) {
       return _bindTwoEnums(context);
@@ -94,19 +104,23 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
       final targetName = enumValuesMap[sourceValue.name] ?? sourceValue.name;
 
       if (targetName != null) {
-        final targetEnumValue = targetEnum.getEnumValue(targetName);
+        // <THROW_ERROR> is not a value of the target enum: it is kept as the
+        // target name, for the processor to render the error.
+        final resolvedTargetName = targetName == ValueMapping.throwError
+            ? targetName
+            : targetEnum.getEnumValue(targetName)?.name;
 
         if (sourceElement.name != null &&
             sourceValue.name != null &&
             targetEnum.name != null &&
-            targetEnumValue?.name != null) {
+            resolvedTargetName != null) {
           final sourceField = Field.from(
             name: sourceValue.name!,
             type: sourceType,
             instance: Instance(name: sourceElement.name!),
           );
           final targetField = Field.from(
-            name: targetEnumValue!.name!,
+            name: resolvedTargetName,
             type: targetReturnType,
             instance: Instance(name: targetEnum.name!),
           );
@@ -121,56 +135,7 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
       }
     }
 
-    // Validate mutual exclusion: cannot use both sentinels on same method.
-    if (enumValuesMap.containsKey(ValueMapping.anyRemaining) &&
-        enumValuesMap.containsKey(ValueMapping.anyUnmapped)) {
-      throw InvalidGenerationSourceError(
-        '<ANY_REMAINING> and <ANY_UNMAPPED> cannot be used on the same method. '
-        'Use <ANY_REMAINING> to map to a default value, or <ANY_UNMAPPED> to map to null.',
-        element: context.method,
-      );
-    }
-
-    // Validate non-nullable return with <ANY_UNMAPPED>.
-    if (enumValuesMap.containsKey(ValueMapping.anyUnmapped) &&
-        !context.method.returnType.isNullable) {
-      throw InvalidGenerationSourceError(
-        '<ANY_UNMAPPED> requires a nullable return type. '
-        'Change the return type to a nullable enum type (e.g., TargetColor?).',
-        element: context.method,
-      );
-    }
-
-    // Validate nullValue source requires nullable source type.
-    if (enumValuesMap.containsKey(ValueMapping.nullValue) &&
-        !sourceType.isNullable) {
-      throw InvalidGenerationSourceError(
-        '<NULL> source requires a nullable source type. '
-        'Change the parameter type to nullable (e.g., ExtendedColor?).',
-        element: context.method,
-      );
-    }
-
-    final mappedSourceNames = bindings.map((b) => b.source.name).toSet();
-    final allSourceNames = sourceElement.enumValues
-        .map((v) => v.name)
-        .whereType<String>()
-        .toSet();
-    final unmappedSourceValues = allSourceNames.difference(mappedSourceNames);
-
-    if (unmappedSourceValues.isNotEmpty) {
-      final hasDefaultFallback = enumValuesMap.containsKey(ValueMapping.anyRemaining) ||
-          enumValuesMap.containsKey(ValueMapping.anyUnmapped);
-
-      if (!hasDefaultFallback) {
-        throw InvalidGenerationSourceError(
-          'Unmapped source enum values: ${unmappedSourceValues.join(', ')}. '
-          'Provide @ValueMapping for each value or use '
-          '<ANY_REMAINING>/<ANY_UNMAPPED> as a default fallback.',
-          element: context.method,
-        );
-      }
-    }
+    _validateUnmappedSourceValues(context, sourceElement, bindings);
 
     return bindings;
   }
@@ -201,25 +166,26 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
       // Use user-provided @ValueMapping sources; if none provided and source is
       // String, auto-populate from .name. For non-String sources (e.g. int),
       // only user-provided @ValueMapping bindings are created — .index-based or
-      // other mappings must be explicit.
-      final userSourceValues = enumValuesMap[targetValue.name] ?? [];
+      // other mappings must be explicit. Sentinel sources are not values: they
+      // drive the null and wildcard cases, not explicit bindings.
+      final userSourceValues = (enumValuesMap[targetValue.name] ?? [])
+          .where((source) => !_sourceSentinels.contains(source));
       final effectiveSourceValues = userSourceValues.isNotEmpty
           ? userSourceValues
-          : (sourceType.isDartCoreString && targetValue.name != null
-              ? [targetValue.name!]
-              : <String>[]);
+          : [
+              // A name mapped explicitly to something else is not matched.
+              if (sourceType.isDartCoreString &&
+                  targetValue.name != null &&
+                  !context.enumValues.containsKey(targetValue.name))
+                targetValue.name!,
+            ];
 
       for (final sourceClassValue in effectiveSourceValues) {
-        // Skip sentinel values — they drive the otherwise/wildcard case, not explicit bindings.
-        if (sourceClassValue == ValueMapping.anyUnmapped ||
-            sourceClassValue == ValueMapping.anyRemaining) {
-          continue;
-        }
         if (sourceElement.name != null &&
             targetEnum.name != null &&
             targetValue.name != null) {
           final sourceField = Field.from(
-            name: sourceClassValue.toString(),
+            name: sourceClassValue,
             type: sourceType,
             instance: Instance(name: sourceElement.name!),
           );
@@ -237,6 +203,20 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
           );
         }
       }
+    }
+
+    final errorSourceValues = (enumValuesMap[ValueMapping.throwError] ?? [])
+        .where((source) => !_sourceSentinels.contains(source));
+    for (final sourceClassValue in errorSourceValues) {
+      bindings.add(
+        Binding(
+          source: Field.from(name: sourceClassValue, type: sourceType),
+          target: Field.from(
+            name: ValueMapping.throwError,
+            type: targetReturnType,
+          ),
+        ),
+      );
     }
 
     return bindings;
@@ -293,6 +273,100 @@ class EnumsMappingMethodAnalyzer extends Analyzer<List<Binding>> {
       }
     }
 
+    _validateUnmappedSourceValues(context, sourceEnum, bindings);
+
     return bindings;
+  }
+
+  /// Rejects the invalid `@ValueMapping`s of the method, whatever the mapping
+  /// direction.
+  void _validateValueMappings(BindingsAnalyzerContext context) {
+    final method = context.method;
+    final sourceType = method.formalParameters.first.type;
+    final targetType = method.returnType;
+    final enumValues = context.enumValues;
+
+    if (enumValues.containsKey(ValueMapping.throwError)) {
+      throw InvalidGenerationSourceError(
+        '<THROW_ERROR> cannot be used as a source. '
+        'Use it as the target of the value that must throw an error.',
+        element: method,
+      );
+    }
+
+    for (final mapping in context.valueMappings) {
+      if (mapping.errorMessage != null &&
+          mapping.target != ValueMapping.throwError) {
+        throw InvalidGenerationSourceError(
+          'errorMessage requires the <THROW_ERROR> target, but the '
+          "@ValueMapping of source '${mapping.source}' has target "
+          "'${mapping.target}'. "
+          'Use target: ValueMapping.throwError or remove errorMessage.',
+          element: method,
+        );
+      }
+    }
+
+    // Cannot use both sentinels on same method.
+    if (enumValues.containsKey(ValueMapping.anyRemaining) &&
+        enumValues.containsKey(ValueMapping.anyUnmapped)) {
+      throw InvalidGenerationSourceError(
+        '<ANY_REMAINING> and <ANY_UNMAPPED> cannot be used on the same method. '
+        'Use <ANY_REMAINING> to map to a default value, or <ANY_UNMAPPED> to map to null.',
+        element: method,
+      );
+    }
+
+    // <ANY_UNMAPPED> yields null, unless it throws.
+    final anyUnmappedTarget = context.anyUnmappedTarget;
+    if (anyUnmappedTarget != null &&
+        anyUnmappedTarget != ValueMapping.throwError &&
+        !targetType.isNullable) {
+      throw InvalidGenerationSourceError(
+        '<ANY_UNMAPPED> requires a nullable return type. '
+        'Change the return type to a nullable type '
+        '(e.g., ${targetType.displayString}?).',
+        element: method,
+      );
+    }
+
+    if (enumValues.containsKey(ValueMapping.nullValue) &&
+        !sourceType.isNullable) {
+      throw InvalidGenerationSourceError(
+        '<NULL> source requires a nullable source type. '
+        'Change the parameter type to nullable '
+        '(e.g., ${sourceType.displayString}?).',
+        element: method,
+      );
+    }
+  }
+
+  /// Rejects the values of [sourceEnum] without a binding, unless a fallback
+  /// covers them. Only an enum source has a known set of values.
+  void _validateUnmappedSourceValues(
+    BindingsAnalyzerContext context,
+    InterfaceElement sourceEnum,
+    List<Binding> bindings,
+  ) {
+    if (context.anyRemainingTarget != null ||
+        context.anyUnmappedTarget != null) {
+      return;
+    }
+
+    final mappedSourceNames = bindings.map((b) => b.source.name).toSet();
+    final unmappedSourceValues = sourceEnum.enumValues
+        .map((value) => value.name)
+        .whereType<String>()
+        .toSet()
+        .difference(mappedSourceNames);
+
+    if (unmappedSourceValues.isNotEmpty) {
+      throw InvalidGenerationSourceError(
+        'Unmapped source enum values: ${unmappedSourceValues.join(', ')}. '
+        'Provide @ValueMapping for each value or use '
+        '<ANY_REMAINING>/<ANY_UNMAPPED> as a default fallback.',
+        element: context.method,
+      );
+    }
   }
 }

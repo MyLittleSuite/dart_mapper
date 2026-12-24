@@ -82,3 +82,34 @@ abstract class NullValueSourceEnumMapper {
   @ValueMapping(source: ValueMapping.nullValue, target: 'red')
   PrimaryTargetColor convertNullable(ExtendedSourceColor? source);
 }
+
+/// `unknown` only exists inside the app: it is never serialized, nor accepted
+/// from the outside.
+@Mapper()
+abstract class ThrowErrorEnumMapper {
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  String? toRaw(PaymentStatus? status);
+
+  @ValueMapping(
+    source: 'unknown',
+    target: ValueMapping.throwError,
+    errorMessage: 'Status unknown cannot be serialized',
+  )
+  @ValueMapping(
+    source: ValueMapping.nullValue,
+    target: ValueMapping.throwError,
+    errorMessage: 'A status is required',
+  )
+  String? toRawWithMessage(PaymentStatus? status);
+
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  @ValueMapping(source: ValueMapping.anyRemaining, target: 'pending')
+  PaymentStatus fromRaw(String raw);
+
+  @ValueMapping(source: 'paid', target: '1')
+  @ValueMapping(source: ValueMapping.anyRemaining, target: ValueMapping.throwError)
+  int? toCode(PaymentStatus status);
+
+  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
+  PaymentStatusDto toDto(PaymentStatus status);
+}

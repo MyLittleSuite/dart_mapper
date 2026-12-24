@@ -94,6 +94,8 @@ extension ValueMappingAnnotation on ValueMapping {
             (annotation) => ResolvedValueMapping(
               source: annotation.getField('source')!.toStringValue()!,
               target: annotation.getField('target')!.toStringValue()!,
+              errorMessage:
+                  annotation.getField('errorMessage')?.toStringValue(),
             ),
           );
 }

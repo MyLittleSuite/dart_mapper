@@ -1,3 +1,17 @@
+## Unreleased
+
+- Feature: `@ValueMapping(target: ValueMapping.throwError)` generates `throw ArgumentError(...)` for the matching source, in every direction (enum → enum, enum → `String`/`int`/..., `String`/`int`/... → enum), with nullable and non-nullable return types. It works with a specific value, `anyRemaining`, `anyUnmapped` and `nullValue`; `errorMessage` replaces the default message (#144)
+- Breaking (build error only): the validations of enum → enum mappings now apply to enum → `String`/`int`/... and `String`/`int`/... → enum as well. Mappers with an invalid configuration that used to compile must be adjusted (#144):
+  - `<ANY_REMAINING>` and `<ANY_UNMAPPED>` on the same method
+  - `<ANY_UNMAPPED>` with a non-nullable return type
+  - `<NULL>` source with a non-nullable source type
+  - enum values left unmapped without a fallback, e.g. an enum → `int?` method that maps only some values: add `@ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)` to keep returning `null` for the others
+- New build errors: `<THROW_ERROR>` as a source, and `errorMessage` without the `<THROW_ERROR>` target (#144)
+- Fix: in `String` → enum mappings, an explicit `@ValueMapping` source wins over the enum value with the same name, instead of depending on the order of declaration (#144)
+- Fix: in `String` → enum mappings, a `<NULL>` source is no longer also matched as the string `'<NULL>'`, and no longer disables the name matching of its target (#144)
+- Fix: the default error of enum → `String`/`int`/... mappings names the source enum instead of the raw type (`Unknown value for enum Status` instead of `Unknown value for enum String`) (#144)
+- Fix: enum mapping methods whose parameter name contains `$` generate valid error messages (#144)
+
 ## 1.1.2
 
 - Fix: fields typed `Object`, and collections or maps whose elements/values are `Object` (e.g. `Map<String, Object>`), are assigned as they are, like `dynamic`, instead of being replaced by a new `Object()` through a generated `_mapObjectToObject` method. A mapper method that converts an `Object` source (e.g. `String stringify(Object value)`) is still called (#137)
