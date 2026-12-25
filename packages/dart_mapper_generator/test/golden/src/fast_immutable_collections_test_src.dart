@@ -1460,3 +1460,21 @@ class FicUnlockedScores {
 abstract class FicIncompatibleTypedMapMapper {
   FicUnlockedScores fromMap(Map<String, IMap<String, int>> map);
 }
+
+class FicEncodedScores {
+  final IMap<String, FicEncoded> scores;
+
+  const FicEncodedScores({required this.scores});
+}
+
+/// The values of an `IMap` cannot be converted while reading a typed map.
+@ShouldThrow(
+  "Field 'scores' of type 'IMap<String, FicEncoded>' is not compatible with the map value type 'IMap<String, FicEncoded>'.\n"
+  "Fix: Declare the source map as Map<String, dynamic> (or Map<String, Object?>), declare a converter method from 'FicEncoded' to 'FicEncoded', or use callable.",
+)
+@Mapper()
+abstract class FicConvertedTypedMapMapper {
+  FicEncodedScores fromMap(Map<String, IMap<String, FicEncoded>> map);
+
+  FicEncoded decode(Object value) => value as FicEncoded;
+}

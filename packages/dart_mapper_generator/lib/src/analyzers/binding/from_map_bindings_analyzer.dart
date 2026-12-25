@@ -800,8 +800,8 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     final targetElement = _elementOf(t);
     if (!convertsWhole && valueElement != null && targetElement != null) {
       // An `IMap` is not a `Map`: it is shared with a field of the same type,
-      // it cannot be read as another map.
-      if ((v.isFicIMap && (nested || v != t)) ||
+      // it cannot be read as another map nor have its values converted.
+      if ((v.isFicIMap && (nested || extra != null || v != t)) ||
           (v.isBuiltMap && t.isFicIMap)) {
         return false;
       }
