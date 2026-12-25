@@ -28,6 +28,7 @@ import 'package:dart_mapper_generator/src/extensions/class_element.dart';
 import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/extensions/element.dart';
 import 'package:dart_mapper_generator/src/extensions/expression.dart';
+import 'package:dart_mapper_generator/src/extensions/mapping_method.dart';
 import 'package:dart_mapper_generator/src/factories/expression_factory.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/external_mapping_method.dart';
@@ -47,41 +48,42 @@ class BuiltExpressionFactory extends ExpressionFactory {
     }
 
     if (context.expressionMappingMethod == null) {
-      if (context.field is MapField) {
-        final basicExpression = super.basic(context);
-        final convertedMap = defaultFactory.create(context);
+      final targetType = context.counterpartField.type;
 
-        final builtMapExpression = refer('MapBuilder').call([
-          convertedMap,
-        ]);
+      // A collection of fast_immutable_collections has no builder, and an
+      // `Object` or an `Iterable` property does not take one: they are assigned
+      // as in any other class.
+      if (targetType.isFicCollection ||
+          context.assignsCollection ||
+          (targetType.isDartCoreIterable &&
+              context.field.type.isFicCollection)) {
+        return defaultFactory.create(context);
+      }
 
-        return (context.field.nullable)
-            ? basicExpression.isNotNull.conditional(
-          builtMapExpression,
-          literalNull,
-        )
-            : builtMapExpression;
-      } else if (context.field is IterableField) {
-        final basicExpression = super.basic(context);
-        final isSet = context.field.type.isSet;
+      // A method can turn a whole collection of fast_immutable_collections into
+      // something which is not a collection.
+      final convertsWhole = !targetType.isMap &&
+          !targetType.isIterable &&
+          context.field.type.isFicCollection &&
+          context.extraMappingMethod?.convertsWhole(context.field.type) == true;
 
-        if (context.field.type.isList ||
-            context.field.type.isDartCoreIterable ||
-            isSet) {
-          final cloneExpression = refer(
-            isSet ? 'SetBuilder' : 'ListBuilder',
-          ).call(
-            [defaultFactory.create(context).ifNullThen(literal(isSet ? {} : []))],
-          );
+      if (convertsWhole && !targetType.isBuiltValue) {
+        return defaultFactory.create(context);
+      }
 
-          return (context.field.nullable)
-              ? basicExpression.isNotNull.conditional(
-            cloneExpression,
-            literalNull,
-          )
-              : cloneExpression;
-        }
-      } else if ((context.field is NestedField ||
+      if (!convertsWhole && context.field is MapField) {
+        return _createBuilder(context, 'MapBuilder', empty: literal({}));
+      } else if (!convertsWhole && context.field is IterableField) {
+        final isSet = targetType.isBuiltSet ||
+            (!targetType.isBuiltList && context.field.type.isSet);
+
+        return _createBuilder(
+          context,
+          isSet ? 'SetBuilder' : 'ListBuilder',
+          empty: literal(isSet ? {} : []),
+        );
+      } else if ((convertsWhole ||
+              context.field is NestedField ||
               // `Object` sources are plain assignments, except when an
               // external method turns them into a built_value target.
               (context.field.type.isDartCoreObject &&
@@ -130,5 +132,42 @@ class BuiltExpressionFactory extends ExpressionFactory {
     }
 
     return defaultFactory.create(context);
+  }
+
+  /// The [builder] of a built collection, made of the converted source: `null`
+  /// when the source is, unless a default is given. [empty] replaces the
+  /// collection when a method converting it as a whole returns `null`.
+  Expression _createBuilder(
+    ExpressionContext context,
+    String builder, {
+    required Expression empty,
+  }) {
+    final converted = defaultFactory.create(context);
+    if (context.hasDefault) {
+      return refer(builder).call([converted]);
+    }
+
+    final returnType = context.extraMappingMethod?.returnType;
+    final nullableResult = returnType != null &&
+        returnType.isNullable &&
+        (returnType.isIterable || returnType.isMap);
+    // The null-aware conversion of a nullable iterable is nullable as well,
+    // while a MapBuilder accepts any object.
+    final nullableIterable =
+        context.nullableSource && context.field is IterableField;
+    // The call of a method on a nullable source is a conditional expression.
+    final value = nullableResult && context.nullableSource
+        ? converted.parenthesized
+        : converted;
+    final result = refer(builder).call([
+      nullableResult || nullableIterable ? value.ifNullThen(empty) : value,
+    ]);
+
+    return context.nullableSource
+        ? super
+            .basic(context, applyDefault: false)
+            .isNotNull
+            .conditional(result, literalNull)
+        : result;
   }
 }

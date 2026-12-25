@@ -1,5 +1,22 @@
 ## Unreleased
 
+- Feature: support for the collections of [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections): `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet` and `ListMap` fields are mapped to and from `dart:core` and built collections, in standard, Freezed and Built Value classes, and in class ↔ `Map` mappings, where an `IMapOfSets` is not converted (it is written as it is and read with a cast). Immutable collections of the same type are shared instead of being copied, unless a method converts them or their items (#93)
+- Feature: a hand-written method converting a whole map (`IMap<K, B> convert(Map<K, A> map)`) is called as it is, as for iterables
+- Feature: a hand-written method converting a whole collection to or from a type which is not a collection (`String encode(IMap<String, int> map)`) is called on the whole collection: for every collection in class → class mappings, for the ones of fast_immutable_collections in class ↔ `Map` mappings
+- Fix: built collections held by another collection are built, instead of being passed as builders, when a Built Value class is read from a `Map`
+- Fix: in class → `Map` mappings a method picked by `qualifiedBy` which returns the type of the items, or takes a supertype of it, is applied instead of being ignored
+- Fix: `BuiltList`, `BuiltSet` and `BuiltMap` targets whose items are converted by a generated method received the builders of the items instead of the items
+- Fix: a `BuiltMap` source mapped to a `Map` target is converted with `toMap()`
+- Fix: a `BuiltList` / `BuiltSet` target is built according to its own type, not the one of the source (`List` → `BuiltSet`), and the dead `?? []` fallback is no longer generated for non-nullable sources
+- Fix: import prefixes are applied in the mappings of Built Value targets
+- Fix: `BuiltList`, `BuiltSet` and `BuiltMap` fields of standard and Freezed classes are built (`BuiltList.of(...)`) instead of receiving a `List` or a `Map`
+- Fix: the items of the sets of an `IMapOfSets` are converted from and to `Map<K, Set<V>>`, `IMap<K, ISet<V>>`, `ListMap` and `BuiltMap` too, and these targets are constructed instead of receiving the `IMapOfSets`
+- Fix: the sets of an `IMapOfSets` are converted to the set type of the target map (`IMap<K, Set<V>>`, `Map<K, ISet<V>>`) or to `List`, `IList` or `BuiltList` values, and left unchanged for `Iterable`
+- Fix: a field whose type is the value type of the map (`Map<String, BuiltList<int>> toMap(...)`) is stored as it is instead of being converted to a `dart:core` collection
+- Fix: the default of a fast_immutable_collections field read from a `Map` is applied after the conversion of the source: its items are not converted again
+- Fix: `defaultValue` on a collection field of a class → class mapping (`List`, `Set`, `Map`, built and immutable collections) generated code that did not compile. It is now the fallback of the converted collection, a value of the target type
+- Fix: `forceNonNull` on a collection field generated a null-aware access (`dto.items!?.map(...)`) that did not compile with a non-nullable target
+- Fix: `forceNonNull` with a nullable dot-notation source ends the null-aware chain (`(dto.inner?.items)!`), and nullable chains are checked before constructing `ListSet`, `ListMap`, `IMapOfSets` and built collections
 - Feature: `@ValueMapping(target: ValueMapping.throwError)` generates `throw ArgumentError(...)` for the matching source, in every direction (enum → enum, enum → `String`/`int`/..., `String`/`int`/... → enum), with nullable and non-nullable return types. It works with a specific value, `anyRemaining`, `anyUnmapped` and `nullValue`; `errorMessage` replaces the default message (#144)
 - Breaking (build error only): the validations of enum → enum mappings now apply to enum → `String`/`int`/... and `String`/`int`/... → enum as well. Mappers with an invalid configuration that used to compile must be adjusted (#144):
   - `<ANY_REMAINING>` and `<ANY_UNMAPPED>` on the same method

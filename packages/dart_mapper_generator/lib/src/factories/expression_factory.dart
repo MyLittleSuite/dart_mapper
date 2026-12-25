@@ -72,6 +72,36 @@ class ExpressionContext with AliasesMixin {
     this.sources,
     this.sourceAccessChains,
   });
+
+  /// Whether a `defaultValue` replaces a null source: a literal `null` is the
+  /// same as no default, unless it is the text of a `String`.
+  bool get hasDefault =>
+      defaultValue != null &&
+      (defaultValue != 'null' || counterpartField.type.isDartCoreString);
+
+  /// Whether a collection is assigned as it is to a target which is not a
+  /// collection, such as `Object` or `dynamic`.
+  bool get assignsCollection {
+    final target = counterpartField.type;
+
+    return extraMappingMethod == null &&
+        expressionMappingMethod == null &&
+        (field is IterableField || field.type.isFicCollection) &&
+        !target.isIterable &&
+        !target.isMap &&
+        !target.isFicCollection;
+  }
+
+  /// Whether the members of the source are accessed with `?.`. A null-aware
+  /// link of the [accessChain] already short-circuits the ones after it.
+  bool get nullAwareAccess => field.nullable && !forceNonNull;
+
+  bool get hasNullableChain =>
+      accessChain?.any((link) => link.$2) ?? false;
+
+  /// Whether the source can evaluate to `null`.
+  bool get nullableSource =>
+      !forceNonNull && (field.nullable || hasNullableChain);
 }
 
 abstract class ExpressionFactory {
@@ -79,7 +109,7 @@ abstract class ExpressionFactory {
 
   Expression create(ExpressionContext context);
 
-  Expression basic(ExpressionContext context) {
+  Expression basic(ExpressionContext context, {bool applyDefault = true}) {
     // Expression handling: highest priority — emit verbatim Dart expression.
     if (context.expression != null) {
       return CodeExpression(Code(resolveExpression(context.expression!)));
@@ -139,15 +169,18 @@ abstract class ExpressionFactory {
     }
 
     // defaultValue handling: wrap with ?? after callable/transformation.
-    if (context.defaultValue != null) {
-      final defaultExpr = context.counterpartField.type.isDartCoreString
-          ? literalString(context.defaultValue!)
-          : CodeExpression(Code(context.defaultValue!));
-      finalExpr = finalExpr.ifNullThen(defaultExpr);
+    if (applyDefault && context.defaultValue != null) {
+      finalExpr = finalExpr.ifNullThen(defaultExpression(context));
     }
 
     return finalExpr;
   }
+
+  /// The `defaultValue` of the [context], which must be given.
+  Expression defaultExpression(ExpressionContext context) =>
+      context.counterpartField.type.isDartCoreString
+          ? literalString(context.defaultValue!)
+          : CodeExpression(Code(context.defaultValue!));
 
   Expression sourceOnly(ExpressionContext context) {
     Expression result;
@@ -164,10 +197,15 @@ abstract class ExpressionFactory {
           : refer(context.field.name);
     }
     if (context.forceNonNull == true) {
-      result = result.nullChecked;
+      // `a?.b!.c` is null when `a` is: the parentheses end the null-aware chain.
+      result = nonNullSource(context, result);
     }
     return result;
   }
+
+  /// The [source] expression followed by `!`.
+  Expression nonNullSource(ExpressionContext context, Expression source) =>
+      (context.hasNullableChain ? source.parenthesized : source).nullChecked;
 
   Expression _transformation(
     ExpressionContext context, {

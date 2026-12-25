@@ -91,6 +91,11 @@ class ToMapExpressionFactory extends ExpressionFactory {
       return _call(extra, source, nullable, parenthesizeSource);
     }
 
+    // The value type of the map can be the type of the field itself, such as
+    // `Map<String, IMap<String, int>>`: nothing to convert, unless a method
+    // converts the items keeping their type.
+    if (extra == null && _same(sourceType, wireType)) return (source, false);
+
     if (sourceType.isEnum) {
       if (wireType.isEnum) return (source, false);
 
@@ -138,10 +143,10 @@ class ToMapExpressionFactory extends ExpressionFactory {
         wireType.isIterable ? wireType.asGenerics?.firstOrNull : null;
     if (sourceItem == null || wireItem == null) return (source, false);
 
-    if (_same(sourceItem, wireItem)) {
-      final plainName = sourceType.isBuiltList
+    if (context.extraMappingMethod == null && _same(sourceItem, wireItem)) {
+      final plainName = sourceType.isBuiltList || sourceType.isFicIList
           ? 'toList'
-          : sourceType.isBuiltSet
+          : sourceType.isBuiltSet || sourceType.isFicISet
               ? 'toSet'
               : null;
       if (plainName == null) return (source, false);
@@ -172,7 +177,12 @@ class ToMapExpressionFactory extends ExpressionFactory {
       _closure([itemName], converted)
     ]);
 
-    return (mapped.property('toList').call([]), false);
+    // The collection declared by the bindings: a set only when converted items
+    // keep their exact type, nullability included.
+    return (
+      mapped.property(wireType.isSet ? 'toSet' : 'toList').call([]),
+      false,
+    );
   }
 
   (Expression, bool) _convertMap(
@@ -193,17 +203,27 @@ class ToMapExpressionFactory extends ExpressionFactory {
     }
 
     final keyChanged = !_same(sourceGenerics[0], wireGenerics[0]);
-    final valueChanged = !_same(sourceGenerics[1], wireGenerics[1]);
+    final valueChanged = context.extraMappingMethod != null ||
+        !_same(sourceGenerics[1], wireGenerics[1]);
 
+    // Built and immutable maps are stored as plain maps.
     final built = sourceType.isBuiltMap;
-    if (!keyChanged && !valueChanged) {
-      if (!built) return (source, false);
+    final immutable = sourceType.isFicIMap;
+    Expression plain() {
+      if (immutable) {
+        return nullable
+            ? source.nullSafeProperty('unlock')
+            : source.property('unlock');
+      }
 
-      return (
-        (nullable ? source.nullSafeProperty('toMap') : source.property('toMap'))
-            .call([]),
-        false,
-      );
+      return (nullable
+              ? source.nullSafeProperty('toMap')
+              : source.property('toMap'))
+          .call([]);
+    }
+
+    if (!keyChanged && !valueChanged) {
+      return (built || immutable ? plain() : source, false);
     }
 
     final suffix = depth == 0 ? '' : '$depth';
@@ -229,11 +249,8 @@ class ToMapExpressionFactory extends ExpressionFactory {
 
     Expression base = source;
     var nullAware = nullable;
-    if (built) {
-      base = (nullable
-              ? source.nullSafeProperty('toMap')
-              : source.property('toMap'))
-          .call([]);
+    if (built || immutable) {
+      base = plain();
       nullAware = false;
     }
 
@@ -281,7 +298,10 @@ class ToMapExpressionFactory extends ExpressionFactory {
   bool _isWholeMatch(MappingMethod method, DartType type) {
     final parameter = method.firstParameterType;
 
-    return parameter != null && _same(parameter, type);
+    return parameter != null &&
+        (_same(parameter, type) ||
+            (type.isFicCollection && method.convertsWhole(type)) ||
+            method.convertsItem(type));
   }
 
   bool _same(DartType a, DartType b) => a.displayString == b.displayString;

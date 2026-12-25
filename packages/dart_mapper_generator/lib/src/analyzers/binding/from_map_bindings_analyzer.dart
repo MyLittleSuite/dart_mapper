@@ -37,6 +37,7 @@ import 'package:dart_mapper_generator/src/exceptions/ambiguous_source_field_erro
 import 'package:dart_mapper_generator/src/exceptions/from_map_target_not_instantiable_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/incompatible_map_value_type_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/invalid_nested_target_error.dart';
+import 'package:dart_mapper_generator/src/exceptions/no_matching_mapping_method_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/target_field_requires_non_optional_source_field_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/unknown_target_class_error.dart';
 import 'package:dart_mapper_generator/src/extensions/class_element.dart';
@@ -455,35 +456,43 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     String qualifiedBy,
     DartType type,
   ) {
-    final DartType argumentType;
-    final bool untyped;
-    if (source is MapEntryField) {
-      final valueType = source.valueType;
-      untyped = valueType == null;
-      argumentType = valueType == null
-          ? run.dynamicType
-          : run.typeSystem.promoteToNonNull(_leaf(valueType));
-    } else {
-      untyped = false;
-      argumentType = run.typeSystem.promoteToNonNull(_leaf(source.type));
+    final valueType =
+        source is MapEntryField ? source.valueType : source.type;
+
+    MappingMethod find(DartType? value, DartType targetType) =>
+        MethodSignatureLookup(run.context).find(
+          target: target.name,
+          arguments: [
+            SourceArgument(
+              type: value == null
+                  ? run.dynamicType
+                  : run.typeSystem.promoteToNonNull(value),
+              description: source is MapEntryField
+                  ? "${source.instance!.name}['${source.keys.join("']['")}']"
+                  : source.name,
+              untyped: value == null,
+            ),
+          ],
+          targetType: targetType is DynamicType ? null : targetType,
+          qualifiedBy: qualifiedBy,
+        );
+
+    // The method can return a whole immutable collection.
+    DartType? value = valueType;
+    DartType? current = type;
+    while (current != null && (current.isIterable || current.isMap)) {
+      if (current.isFicCollection) {
+        try {
+          return find(value, current);
+        } on NoMatchingMappingMethodError {
+          // It converts the items.
+        }
+      }
+      current = _elementOf(current);
+      value = value == null ? null : _elementOf(value) ?? value;
     }
 
-    final leaf = _leaf(type);
-
-    return MethodSignatureLookup(run.context).find(
-      target: target.name,
-      arguments: [
-        SourceArgument(
-          type: argumentType,
-          description: source is MapEntryField
-              ? "${source.instance!.name}['${source.keys.join("']['")}']"
-              : source.name,
-          untyped: untyped,
-        ),
-      ],
-      targetType: leaf is DynamicType ? null : leaf,
-      qualifiedBy: qualifiedBy,
-    );
+    return find(valueType == null ? null : _leaf(valueType), _leaf(type));
   }
 
   // --- Source resolution -----------------------------------------------------
@@ -638,14 +647,14 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
   }
 
   MappingMethod? _extraFor(_Run run, DartType type, Set<String> visiting) {
+    final declared = run.converters.findNested(type);
+    if (declared != null) {
+      return declared;
+    }
+
     final leaf = _leaf(type);
     if (leaf is DynamicType || leaf.isDartCoreObject) {
       return null;
-    }
-
-    final declared = run.converters.find(leaf);
-    if (declared != null) {
-      return declared;
     }
 
     return needsGeneratedMapping(leaf) ? _generate(run, leaf, visiting) : null;
@@ -715,7 +724,10 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
       return;
     }
 
-    if (!_compatible(run, valueType, target.type, extra)) {
+    final immutable =
+        _holdsImmutable(valueType) || _holdsImmutable(target.type);
+
+    if (!_compatible(run, valueType, target.type, extra, immutable)) {
       throw IncompatibleMapValueTypeError(
         field: target.name,
         fieldType: target.type.getDisplayString(),
@@ -786,16 +798,35 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     DartType value,
     DartType target,
     MappingMethod? extra,
-  ) {
+    bool immutable, {
+    bool nested = false,
+  }) {
     final system = run.typeSystem;
     final v = system.promoteToNonNull(value);
     final t = system.promoteToNonNull(target);
 
+    // An immutable collection of the same type is shared as it is.
+    if (!nested && extra == null && t.isFicImmutable && v == t) {
+      return true;
+    }
+
     // Collections of the same kind (iterable to iterable, map to map) are
-    // compatible when their keys and their elements (or map values) are.
+    // compatible when their keys and their elements (or map values) are,
+    // unless a method converts the whole collection.
+    final convertsWhole = extra != null &&
+        (extra.convertsTo(t) || (t.isFicCollection && extra.returnsWhole(t)));
     final valueElement = _elementOf(v);
     final targetElement = _elementOf(t);
-    if (valueElement != null && targetElement != null) {
+    if (!convertsWhole && valueElement != null && targetElement != null) {
+      // The generated code reads a `Map` whose enum keys are names: an `IMap`,
+      // a `BuiltMap` or a map with enum keys cannot be converted to or from
+      // immutable collections.
+      if (immutable &&
+          (v.isFicIMap ||
+              v.isBuiltMap ||
+              (v.isMap && v.asGenerics?.firstOrNull?.isEnum == true))) {
+        return false;
+      }
       // A map is never read as an iterable (or the other way around), not
       // even through a converter of the elements.
       if (v.isIterable != t.isIterable) {
@@ -805,7 +836,20 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
         return false;
       }
 
-      return _compatible(run, valueElement, targetElement, extra);
+      return _compatible(
+        run,
+        valueElement,
+        targetElement,
+        extra,
+        immutable,
+        nested: true,
+      );
+    }
+
+    // Enums are read by name: a decoded one cannot be put in an immutable
+    // collection.
+    if (immutable && extra == null && v.isEnum && t.isEnum) {
+      return false;
     }
 
     final parameter = extra?.firstParameterType;
@@ -826,6 +870,10 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
         (t.isMap && v.isMapLikeSource) ||
         (needsGeneratedMapping(t) && v.isMapLikeSource);
   }
+
+  /// Whether [type] is, or holds, a collection of fast_immutable_collections.
+  static bool _holdsImmutable(DartType type) =>
+      type.isFicCollection || (type.asGenerics?.any(_holdsImmutable) ?? false);
 
   /// Whether the keys of the typed map [value] can be read as the keys of the
   /// map [target]: assignable either way, or a `String` read as an enum.

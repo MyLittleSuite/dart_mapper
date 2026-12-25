@@ -24,11 +24,13 @@
  */
 
 import 'package:analyzer/dart/element/type.dart';
+import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/bindable_mapping_method.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/mapping_method.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/callable_mapping_method.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/external_mapping_method.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/internal_mapping_method.dart';
+import 'package:dart_mapper_generator/src/models/mapping_behavior.dart';
 
 extension MappingMethodExtension on MappingMethod {
   /// The type of the first parameter of this method, when known.
@@ -42,6 +44,75 @@ extension MappingMethodExtension on MappingMethod {
         CallableMappingMethod(:final parameters) =>
           parameters.firstOrNull?.field.type,
         _ => null,
+      };
+
+  /// Whether this method takes a value of the given [type]. The nullability is
+  /// ignored, type arguments included, as in the lookup of the methods.
+  bool convertsFrom(DartType type) =>
+      firstParameterType?.same(type, useNullability: false) == true;
+
+  /// Whether this method returns a value of the given [type]. The nullability
+  /// is ignored, type arguments included, as in the lookup of the methods.
+  bool convertsTo(DartType type) =>
+      returnType?.same(type, useNullability: false) == true;
+
+  /// Whether this method takes the whole collection [source] instead of its
+  /// items. The parameter of a method named by `qualifiedBy` can be a
+  /// supertype of the collection, such as `Iterable<int>` or `Object`.
+  bool convertsWhole(DartType source, {DartType? target}) {
+    if (convertsFrom(source)) return true;
+
+    final parameter = firstParameterType;
+    if (parameter == null || !_isAssignable(source, parameter)) return false;
+    if (target != null && convertsTo(target)) return true;
+
+    final generics = source.asGenerics;
+    final item = source.isMap || source.isFicIMapOfSets
+        ? generics?.elementAtOrNull(1)
+        : generics?.firstOrNull;
+
+    return item == null || !convertsFrom(item);
+  }
+
+  /// Whether this method takes the item [type], which is not a collection. The
+  /// parameter of a method named by `qualifiedBy` can be a supertype of it.
+  bool convertsItem(DartType type) {
+    if (type.isIterable || type.isMap || type.isFicCollection) return false;
+
+    final parameter = firstParameterType;
+
+    return parameter != null && _isAssignable(type, parameter);
+  }
+
+  /// Whether this method returns the whole collection [target] instead of its
+  /// items. The return type of a method named by `qualifiedBy` can be a
+  /// subtype of the collection.
+  bool returnsWhole(DartType target) {
+    final type = returnType;
+
+    return type != null && (convertsTo(target) || _isAssignable(type, target));
+  }
+
+  static bool _isAssignable(DartType from, DartType to) {
+    final library = from.element?.library ?? to.element?.library;
+    final system = library?.typeSystem;
+
+    return system != null &&
+        system.isAssignableTo(system.promoteToNonNull(from), to);
+  }
+
+  /// Whether this method returns the builder of a built_value class instead
+  /// of the class itself, as the generated private methods do.
+  bool get returnsBuilder => switch (this) {
+        BindableMappingMethod(
+          isOverride: false,
+          :final behavior,
+          :final returnType
+        ) =>
+          behavior == MappingBehavior.built ||
+              (behavior == MappingBehavior.fromMap &&
+                  returnType?.isBuiltValue == true),
+        _ => false,
       };
 
   /// The type of the parameter at [index] of this method, when known: the

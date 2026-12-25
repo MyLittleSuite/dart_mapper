@@ -76,7 +76,8 @@ bool isMapCustomClass(DartType type) {
       !type.isIterable &&
       !type.isMap &&
       !type.isPrimitive &&
-      !type.isLibraryBuilt;
+      !type.isLibraryBuilt &&
+      !type.isLibraryFic;
 }
 
 /// The single converter lookup of class <-> Map mappings.
@@ -85,7 +86,8 @@ bool isMapCustomClass(DartType type) {
 ///
 /// * plain primitives (`bool`, `int`, `double`, `num`, `String`) and whole
 ///   `Map` / `Iterable` types are never converted, callers look at the
-///   element / value type instead;
+///   element / value type instead. The collections of
+///   fast_immutable_collections are converted as a whole when a method does;
 /// * a converter is a hand-written (non-abstract) one-parameter method:
 ///   `toMap` takes `T` and returns a wire type assignable to the map value
 ///   type, other than `T`; `fromMap` returns `T` out of a non-map parameter
@@ -113,14 +115,29 @@ class MapConverterLookup {
 
   bool get _isToMap => direction == MapConverterDirection.toMap;
 
+  /// The method converting [type] or, going inwards, the elements of its
+  /// collections: `List<IMap<String, X>>`, then `IMap<String, X>`, then `X`.
+  MappingMethod? findNested(DartType type) {
+    final found = find(type);
+    if (found != null) return found;
+
+    final generics = type.asGenerics;
+    final element = type.isIterable
+        ? generics?.firstOrNull
+        : type.isMap
+            ? generics?.elementAtOrNull(1)
+            : null;
+
+    return element == null ? null : findNested(element);
+  }
+
   /// The method converting [type], if any.
   MappingMethod? find(DartType type) {
     final plain = context.mapperClass.library.typeSystem.promoteToNonNull(type);
     if (plain is DynamicType ||
         plain.isDartCoreObject ||
         isPlainMapPrimitive(plain) ||
-        plain.isMap ||
-        plain.isIterable) {
+        ((plain.isMap || plain.isIterable) && !plain.isFicCollection)) {
       return null;
     }
 
@@ -188,9 +205,11 @@ class MapConverterLookup {
           .isAssignableTo(returnType, value);
     }
 
-    // Untyped maps accept anything for plain values, but classes and enums
-    // are only replaced by values that make sense in a map.
-    final semantic = isMapCustomClass(plain) || plain.isEnum;
+    // Untyped maps accept anything for plain values, but classes, enums and
+    // immutable collections are only replaced by values that make sense in a
+    // map.
+    final semantic =
+        isMapCustomClass(plain) || plain.isEnum || plain.isFicCollection;
 
     return !semantic || _isWireType(returnType);
   }

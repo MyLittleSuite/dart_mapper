@@ -511,4 +511,20 @@ void main() async {
     'enum_validation_error_test_src.dart',
   );
   testAnnotatedElements<Mapper>(enumValidationErrorReader, generator);
+
+  // Group: collections of fast_immutable_collections imported with a prefix
+  final ficAliasReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'fast_immutable_collections_alias_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(ficAliasReader, generator);
+
+  // Keep the fixture importing both built_collection and FIC last so older
+  // analyzer versions can resolve both libraries during lazy evaluation.
+  // Group: collections of fast_immutable_collections (#93)
+  final ficReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'fast_immutable_collections_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(ficReader, generator);
 }

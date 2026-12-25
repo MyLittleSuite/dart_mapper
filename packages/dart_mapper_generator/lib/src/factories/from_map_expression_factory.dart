@@ -32,6 +32,7 @@ import 'package:dart_mapper_generator/src/extensions/expression.dart';
 import 'package:dart_mapper_generator/src/extensions/mapping_method.dart';
 import 'package:dart_mapper_generator/src/factories/expression_factory.dart';
 import 'package:dart_mapper_generator/src/misc/map_expressions.dart';
+import 'package:dart_mapper_generator/src/misc/strings.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/field/map_entry_field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/bindable_mapping_method.dart';
@@ -252,7 +253,18 @@ class FromMapExpressionFactory extends ExpressionFactory {
     DartType? staticType,
     bool bang = false,
   }) {
-    if (type.isIterable) {
+    // The values of the map are already the immutable collection of the field,
+    // such as `Map<String, IMap<String, int>>`: they are shared.
+    final shared = extra == null &&
+        staticType != null &&
+        type.isFicImmutable &&
+        _sameBase(staticType, type);
+    // A method can return the whole collection instead of its elements.
+    final whole =
+        extra != null && type.isFicCollection && extra.returnsWhole(type);
+    final asLeaf = shared || whole;
+
+    if (!asLeaf && type.isIterable) {
       return _readIterable(
         context,
         raw,
@@ -260,10 +272,11 @@ class FromMapExpressionFactory extends ExpressionFactory {
         nullable: nullable,
         defaultExpression: defaultExpression,
         extra: extra,
+        direct: direct,
       );
     }
 
-    if (type.isMap) {
+    if (!asLeaf && type.isMap) {
       return _readMap(
         context,
         raw,
@@ -271,6 +284,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         nullable: nullable,
         defaultExpression: defaultExpression,
         extra: extra,
+        direct: direct,
       );
     }
 
@@ -455,6 +469,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     required bool nullable,
     Expression? defaultExpression,
     MappingMethod? extra,
+    required bool direct,
   }) {
     final element = type.asGenerics?.firstOrNull;
     final elementName = element == null
@@ -462,6 +477,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         : context.resolveType(element, withNullability: element.isNullable);
     final isSet = type.isSet;
     final identity = extra == null && !_needsConversion(element);
+    final folded = _foldedDefault(type, defaultExpression);
 
     Expression result;
     if (identity) {
@@ -471,7 +487,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
           ..types.add(refer(elementName)),
       ).newInstanceNamed(
         'from',
-        [_container(raw, 'Iterable', defaultExpression, parenthesized: false)],
+        [_container(raw, 'Iterable', folded, parenthesized: false)],
       );
     } else {
       final converted = _read(
@@ -482,7 +498,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         extra: extra,
       );
       final mapped =
-          _container(raw, 'Iterable', defaultExpression).property('map').call(
+          _container(raw, 'Iterable', folded).property('map').call(
         [
           Method(
             (b) => b
@@ -493,19 +509,35 @@ class FromMapExpressionFactory extends ExpressionFactory {
         {},
         [refer(elementName)],
       );
-      result = mapped.property(isSet ? 'toSet' : 'toList').call([]);
+      result = mapped
+          .property(
+            type.isFicIList
+                ? 'toIList'
+                : type.isFicISet
+                    ? 'toISet'
+                    : isSet
+                        ? 'toSet'
+                        : 'toList',
+          )
+          .call([]);
     }
 
     if (type.isBuiltList || type.isBuiltSet) {
       final builder = type.isBuiltList ? 'ListBuilder' : 'SetBuilder';
       final built = type.isBuiltList ? 'BuiltList' : 'BuiltSet';
-      result = _isBuiltTarget(context)
+      result = direct && _isBuiltTarget(context)
           ? refer(builder).call([result])
           : refer(built).property('of').call([result]);
+    } else if (identity && type.isFicIList) {
+      result = result.property('toIList').call([]);
+    } else if (identity && type.isFicISet) {
+      result = result.property('toISet').call([]);
+    } else if (type.isFicListSet) {
+      result = _ficReference(context, type).property('of').call([result]);
     }
 
     return _guard(raw, nullable, defaultExpression, result,
-        defaultFolded: true);
+        defaultFolded: !type.isFicCollection);
   }
 
   Expression _readMap(
@@ -515,6 +547,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     required bool nullable,
     Expression? defaultExpression,
     MappingMethod? extra,
+    required bool direct,
   }) {
     final generics = type.asGenerics;
     final key = generics?.firstOrNull;
@@ -527,6 +560,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         : context.resolveType(value, withNullability: value.isNullable);
     final convertsKey = key != null && key.isEnum;
     final convertsValue = extra != null || _needsConversion(value);
+    final folded = _foldedDefault(type, defaultExpression);
 
     Expression result;
     if (!convertsKey && !convertsValue) {
@@ -536,11 +570,11 @@ class FromMapExpressionFactory extends ExpressionFactory {
           ..types.addAll([refer(keyName), refer(valueName)]),
       ).newInstanceNamed(
         'from',
-        [_container(raw, 'Map', defaultExpression, parenthesized: false)],
+        [_container(raw, 'Map', folded, parenthesized: false)],
       );
     } else {
       final keyExpression = convertsKey
-          ? _read(context, refer('key'), key, nullable: false)
+          ? _read(context, refer('key'), key, nullable: key.isNullable)
           : key == null || key is DynamicType
               ? refer('key')
               : refer('key').castTo(keyName);
@@ -554,7 +588,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
               extra: extra,
             );
 
-      result = _container(raw, 'Map', defaultExpression).property('map').call(
+      result = _container(raw, 'Map', folded).property('map').call(
         [
           Method(
             (b) => b
@@ -572,14 +606,31 @@ class FromMapExpressionFactory extends ExpressionFactory {
     }
 
     if (type.isBuiltMap) {
-      result = _isBuiltTarget(context)
+      result = direct && _isBuiltTarget(context)
           ? refer('MapBuilder').call([result])
           : refer('BuiltMap').property('of').call([result]);
+    } else if (type.isFicIMap) {
+      result = result.property('toIMap').call([]);
+    } else if (type.isFicListMap) {
+      result = _ficReference(context, type).property('of').call([result]);
     }
 
     return _guard(raw, nullable, defaultExpression, result,
-        defaultFolded: true);
+        defaultFolded: !type.isFicCollection);
   }
+
+  /// The default given to the source of a collection of the given [type]. The
+  /// one of a fast_immutable_collections collection is a value of the target:
+  /// it is the fallback of the converted collection, its items must not be
+  /// converted again.
+  Expression? _foldedDefault(DartType type, Expression? defaultExpression) =>
+      type.isFicCollection ? null : defaultExpression;
+
+  /// The class of the fast_immutable_collections collection [type], with
+  /// the prefix of its import.
+  Expression _ficReference(ExpressionContext context, DartType type) => refer(
+        chainDot([context.resolvePrefix(type), type.element?.name]),
+      );
 
   /// `raw as Iterable`, or `(raw as Iterable? ?? default)` when a default is given.
   Expression _container(
@@ -660,5 +711,6 @@ bool needsGeneratedMapping(DartType type) {
       !type.isDartCoreObject &&
       !type.isIterable &&
       !type.isMap &&
+      !type.isLibraryFic &&
       element.library?.isInSdk != true;
 }

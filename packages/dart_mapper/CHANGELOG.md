@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Document fast_immutable_collections support (implemented in dart_mapper_generator); no annotation changes
 - Feature: new `ValueMapping.throwError` target, which throws an `ArgumentError` for the matching source, and `ValueMapping.errorMessage` to customize its message (#144)
 
 ## 1.1.2
