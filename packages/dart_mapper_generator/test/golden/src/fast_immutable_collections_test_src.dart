@@ -1250,3 +1250,66 @@ abstract class FicNullDefaultMapper {
   @Mapping(target: 'plays', defaultValue: 'null')
   FicBuiltPlays convert(FicNullablePlaysDto dto);
 }
+
+/// Methods converting a whole collection that can return `null`.
+@ShouldGenerate(
+  r'''class FicNullableConverterMapperImpl extends FicNullableConverterMapper {
+  FicNullableConverterMapperImpl();
+
+  @override
+  FicBuiltNotes notes(FicNotesDto dto) {
+    return FicBuiltNotes(
+      (b) => b..notes = ListBuilder(toNotes(dto.notes) ?? []),
+    );
+  }
+
+  @override
+  FicBuiltNotes forced(FicNullableIntsDto dto) {
+    return FicBuiltNotes(
+      (b) => b..notes = ListBuilder(toNotes(dto.notes!) ?? []),
+    );
+  }
+
+  @override
+  FicBuiltPlays plays(FicNullableRawPlaysDto dto) {
+    return FicBuiltPlays(
+      (b) => b
+        ..plays = dto.plays != null
+            ? MapBuilder((dto.plays != null ? toPlays(dto.plays!) : null) ?? {})
+            : null,
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicNullableConverterMapper {
+  FicBuiltNotes notes(FicNotesDto dto);
+
+  @Mapping(target: 'notes', forceNonNull: true)
+  FicBuiltNotes forced(FicNullableIntsDto dto);
+
+  FicBuiltPlays plays(FicNullableRawPlaysDto dto);
+
+  BuiltList<String>? toNotes(IList<int> values) => null;
+
+  BuiltMap<String, int>? toPlays(IMap<String, String> values) => null;
+}
+
+class FicNotesDto {
+  final IList<int> notes;
+
+  const FicNotesDto(this.notes);
+}
+
+class FicNullableIntsDto {
+  final IList<int>? notes;
+
+  const FicNullableIntsDto(this.notes);
+}
+
+class FicNullableRawPlaysDto {
+  final IMap<String, String>? plays;
+
+  const FicNullableRawPlaysDto(this.plays);
+}

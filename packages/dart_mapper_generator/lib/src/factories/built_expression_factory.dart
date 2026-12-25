@@ -56,7 +56,7 @@ class BuiltExpressionFactory extends ExpressionFactory {
       }
 
       if (context.field is MapField) {
-        return _createBuilder(context, 'MapBuilder');
+        return _createBuilder(context, 'MapBuilder', empty: literal({}));
       } else if (context.field is IterableField) {
         final isSet = targetType.isBuiltSet ||
             (!targetType.isBuiltList && context.field.type.isSet);
@@ -118,23 +118,39 @@ class BuiltExpressionFactory extends ExpressionFactory {
   }
 
   /// The [builder] of a built collection, made of the converted source: `null`
-  /// when the source is, unless a default is given. [empty] is the fallback of
-  /// a null-aware conversion, which is never null once the source is checked.
+  /// when the source is, unless a default is given. [empty] replaces the
+  /// collection when a method converting it as a whole returns `null`.
   Expression _createBuilder(
     ExpressionContext context,
     String builder, {
-    Expression? empty,
+    required Expression empty,
   }) {
     final converted = defaultFactory.create(context);
-    if (context.hasDefault || !context.nullableSource) {
+    if (context.hasDefault) {
       return refer(builder).call([converted]);
     }
 
-    return super.basic(context, applyDefault: false).isNotNull.conditional(
-          refer(builder).call([
-            empty != null ? converted.ifNullThen(empty) : converted,
-          ]),
-          literalNull,
-        );
+    final returnType = context.extraMappingMethod?.returnType;
+    final nullableResult = returnType != null &&
+        returnType.isNullable &&
+        (returnType.isIterable || returnType.isMap);
+    // The null-aware conversion of a nullable iterable is nullable as well,
+    // while a MapBuilder accepts any object.
+    final nullableIterable =
+        context.nullableSource && context.field is IterableField;
+    // The call of a method on a nullable source is a conditional expression.
+    final value = nullableResult && context.nullableSource
+        ? converted.parenthesized
+        : converted;
+    final result = refer(builder).call([
+      nullableResult || nullableIterable ? value.ifNullThen(empty) : value,
+    ]);
+
+    return context.nullableSource
+        ? super
+            .basic(context, applyDefault: false)
+            .isNotNull
+            .conditional(result, literalNull)
+        : result;
   }
 }
