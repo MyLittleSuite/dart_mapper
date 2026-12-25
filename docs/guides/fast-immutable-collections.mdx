@@ -393,10 +393,24 @@ abstract class PlaylistMapper {
 A `defaultValue` is a value of the target: it replaces the converted collection when the source is `null`, and its items are not converted.
 
 ```dart
+class CatalogDto {
+  final List<TrackDto>? tracks;
+  final List<TrackDto>? queue;
+  final Map<String, Set<String>>? genres;
+  // ...
+}
+
+class Catalog {
+  final IList<Track> tracks;
+  final ListSet<Track> queue;
+  final IMapOfSets<String, String> genres;
+  // ...
+}
+
 @Mapping(target: 'tracks', defaultValue: 'const IList.empty()')
 @Mapping(target: 'queue', defaultValue: 'ListSet.empty()')
 @Mapping(target: 'genres', defaultValue: 'IMapOfSets()')
-Playlist toPlaylist(PlaylistDto dto);
+Catalog toCatalog(CatalogDto dto);
 ```
 
 ```dart

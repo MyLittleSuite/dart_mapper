@@ -205,9 +205,11 @@ class MapConverterLookup {
           .isAssignableTo(returnType, value);
     }
 
-    // Untyped maps accept anything for plain values, but classes and enums
-    // are only replaced by values that make sense in a map.
-    final semantic = isMapCustomClass(plain) || plain.isEnum;
+    // Untyped maps accept anything for plain values, but classes, enums and
+    // immutable collections are only replaced by values that make sense in a
+    // map.
+    final semantic =
+        isMapCustomClass(plain) || plain.isEnum || plain.isFicCollection;
 
     return !semantic || _isWireType(returnType);
   }

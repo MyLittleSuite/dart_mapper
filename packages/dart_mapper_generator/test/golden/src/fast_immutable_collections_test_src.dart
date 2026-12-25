@@ -1381,28 +1381,6 @@ class FicEncoded {
   FicWholeConverterMapperImpl();
 
   @override
-  Map<String, dynamic> toMap(FicSettings settings) {
-    return {
-      'limits': limitsToString(settings.limits),
-      'order': settings.order != null ? orderToEncoded(settings.order!) : null,
-      'groups': settings.groups.map((item) => orderToEncoded(item)).toList(),
-    };
-  }
-
-  @override
-  FicSettings fromMap(Map<String, dynamic> map) {
-    return FicSettings(
-      limits: limitsFromString(map['limits'] as String),
-      order: map['order'] != null
-          ? orderFromEncoded(map['order'] as FicEncoded)
-          : null,
-      groups: (map['groups'] as Iterable)
-          .map<IList<int>>((e) => orderFromEncoded(e as FicEncoded))
-          .toList(),
-    );
-  }
-
-  @override
   FicEncodedSettings encode(FicSettings settings) {
     return FicEncodedSettings(
       limits: limitsToString(settings.limits),
@@ -1428,10 +1406,6 @@ class FicEncoded {
 )
 @Mapper()
 abstract class FicWholeConverterMapper {
-  Map<String, dynamic> toMap(FicSettings settings);
-
-  FicSettings fromMap(Map<String, dynamic> map);
-
   FicEncodedSettings encode(FicSettings settings);
 
   FicSettings decode(FicEncodedSettings settings);
@@ -1443,6 +1417,103 @@ abstract class FicWholeConverterMapper {
   FicEncoded orderToEncoded(IList<int> order) => const FicEncoded('');
 
   IList<int> orderFromEncoded(FicEncoded order) => const IListConst([]);
+}
+
+/// In Map mappings, the local method returning an object which makes no sense
+/// in a map does not hide the one returning a `String`.
+@ShouldGenerate(
+  r'''class FicWholeMapConverterMapperImpl extends FicWholeMapConverterMapper {
+  FicWholeMapConverterMapperImpl();
+
+  @override
+  Map<String, dynamic> toMap(FicSettings settings) {
+    return {
+      'limits': limitsToString(settings.limits),
+      'order': settings.order != null ? orderToString(settings.order!) : null,
+      'groups': settings.groups.map((item) => orderToString(item)).toList(),
+    };
+  }
+
+  @override
+  FicSettings fromMap(Map<String, dynamic> map) {
+    return FicSettings(
+      limits: limitsFromString(map['limits'] as String),
+      order: map['order'] != null
+          ? orderFromString(map['order'] as String)
+          : null,
+      groups: (map['groups'] as Iterable)
+          .map<IList<int>>((e) => orderFromString(e as String))
+          .toList(),
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicWholeMapConverterMapper {
+  Map<String, dynamic> toMap(FicSettings settings);
+
+  FicSettings fromMap(Map<String, dynamic> map);
+
+  String limitsToString(IMap<String, int> limits) => '';
+
+  IMap<String, int> limitsFromString(String limits) => const IMapConst({});
+
+  String orderToString(IList<int> order) => '';
+
+  FicEncoded orderToEncoded(IList<int> order) => const FicEncoded('');
+
+  IList<int> orderFromString(String order) => const IListConst([]);
+}
+
+class FicCounts {
+  final List<int> counts;
+
+  const FicCounts(this.counts);
+}
+
+class FicLabels {
+  final List<String> counts;
+
+  const FicLabels({required this.counts});
+}
+
+/// The nullability of the type arguments is ignored when looking for a method:
+/// the whole list is given to it.
+@ShouldGenerate(
+  r'''class FicNullableArgumentMapperImpl extends FicNullableArgumentMapper {
+  FicNullableArgumentMapperImpl();
+
+  @override
+  FicLabels labels(FicCounts counts) {
+    return FicLabels(counts: toLabels(counts.counts));
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicNullableArgumentMapper {
+  FicLabels labels(FicCounts counts);
+
+  List<String> toLabels(List<int?> values) => const [];
+}
+
+enum FicLevel { low, high }
+
+class FicLevels {
+  final IMap<FicLevel, int> levels;
+
+  const FicLevels({required this.levels});
+}
+
+/// Enum keys are read by name: a map which already has them is rejected.
+@ShouldThrow(
+  "Field 'levels' of type 'IMap<FicLevel, int>' is not compatible with the map value type 'Map<FicLevel, int>'.\n"
+  "Fix: Declare the source map as Map<String, dynamic> (or Map<String, Object?>) or use callable.",
+)
+@Mapper()
+abstract class FicEnumKeysTypedMapMapper {
+  FicLevels fromMap(Map<String, Map<FicLevel, int>> map);
 }
 
 class FicUnlockedScores {

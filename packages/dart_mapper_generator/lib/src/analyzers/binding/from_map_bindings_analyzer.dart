@@ -715,7 +715,10 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
       return;
     }
 
-    if (!_compatible(run, valueType, target.type, extra)) {
+    final immutable =
+        _holdsImmutable(valueType) || _holdsImmutable(target.type);
+
+    if (!_compatible(run, valueType, target.type, extra, immutable)) {
       throw IncompatibleMapValueTypeError(
         field: target.name,
         fieldType: target.type.getDisplayString(),
@@ -785,12 +788,18 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     _Run run,
     DartType value,
     DartType target,
-    MappingMethod? extra, {
+    MappingMethod? extra,
+    bool immutable, {
     bool nested = false,
   }) {
     final system = run.typeSystem;
     final v = system.promoteToNonNull(value);
     final t = system.promoteToNonNull(target);
+
+    // An immutable collection of the same type is shared as it is.
+    if (!nested && extra == null && t.isFicImmutable && v == t) {
+      return true;
+    }
 
     // Collections of the same kind (iterable to iterable, map to map) are
     // compatible when their keys and their elements (or map values) are,
@@ -799,10 +808,13 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     final valueElement = _elementOf(v);
     final targetElement = _elementOf(t);
     if (!convertsWhole && valueElement != null && targetElement != null) {
-      // An `IMap` is not a `Map`: it is shared with a field of the same type,
-      // it cannot be read as another map nor have its values converted.
-      if ((v.isFicIMap && (nested || extra != null || v != t)) ||
-          (v.isBuiltMap && t.isFicIMap)) {
+      // The generated code reads a `Map` whose enum keys are names: an `IMap`,
+      // a `BuiltMap` or a map with enum keys cannot be converted to or from
+      // immutable collections.
+      if (immutable &&
+          (v.isFicIMap ||
+              v.isBuiltMap ||
+              (v.isMap && v.asGenerics?.firstOrNull?.isEnum == true))) {
         return false;
       }
       // A map is never read as an iterable (or the other way around), not
@@ -814,7 +826,14 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
         return false;
       }
 
-      return _compatible(run, valueElement, targetElement, extra, nested: true);
+      return _compatible(
+        run,
+        valueElement,
+        targetElement,
+        extra,
+        immutable,
+        nested: true,
+      );
     }
 
     final parameter = extra?.firstParameterType;
@@ -835,6 +854,10 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
         (t.isMap && v.isMapLikeSource) ||
         (needsGeneratedMapping(t) && v.isMapLikeSource);
   }
+
+  /// Whether [type] is, or holds, a collection of fast_immutable_collections.
+  static bool _holdsImmutable(DartType type) =>
+      type.isFicCollection || (type.asGenerics?.any(_holdsImmutable) ?? false);
 
   /// Whether the keys of the typed map [value] can be read as the keys of the
   /// map [target]: assignable either way, or a `String` read as an enum.
