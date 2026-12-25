@@ -79,6 +79,19 @@ class ExpressionContext with AliasesMixin {
       defaultValue != null &&
       (defaultValue != 'null' || counterpartField.type.isDartCoreString);
 
+  /// Whether a collection is assigned as it is to a target which is not a
+  /// collection, such as `Object` or `dynamic`.
+  bool get assignsCollection {
+    final target = counterpartField.type;
+
+    return extraMappingMethod == null &&
+        expressionMappingMethod == null &&
+        (field is IterableField || field.type.isFicCollection) &&
+        !target.isIterable &&
+        !target.isMap &&
+        !target.isFicCollection;
+  }
+
   /// Whether the members of the source are accessed with `?.`. A null-aware
   /// link of the [accessChain] already short-circuits the ones after it.
   bool get nullAwareAccess => field.nullable && !forceNonNull;

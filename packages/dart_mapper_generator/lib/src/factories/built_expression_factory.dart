@@ -50,9 +50,13 @@ class BuiltExpressionFactory extends ExpressionFactory {
     if (context.expressionMappingMethod == null) {
       final targetType = context.counterpartField.type;
 
-      // A collection of fast_immutable_collections has no builder: the
-      // property is assigned as in any other class.
-      if (targetType.isFicCollection) {
+      // A collection of fast_immutable_collections has no builder, and an
+      // `Object` or an `Iterable` property does not take one: they are assigned
+      // as in any other class.
+      if (targetType.isFicCollection ||
+          context.assignsCollection ||
+          (targetType.isDartCoreIterable &&
+              context.field.type.isFicCollection)) {
         return defaultFactory.create(context);
       }
 

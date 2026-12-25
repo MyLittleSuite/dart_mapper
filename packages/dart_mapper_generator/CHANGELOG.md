@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Feature: support for the collections of [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections): `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet` and `ListMap` fields are mapped to and from `dart:core` and built collections, in standard, Freezed and Built Value classes, and in class ↔ `Map` mappings (`IList`, `ISet`, `IMap`). Immutable collections of the same type are shared instead of being copied (#93)
+- Feature: support for the collections of [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections): `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet` and `ListMap` fields are mapped to and from `dart:core` and built collections, in standard, Freezed and Built Value classes, and in class ↔ `Map` mappings (`IList`, `ISet`, `IMap`). Immutable collections of the same type are shared instead of being copied, unless a method converts them or their items (#93)
 - Feature: a hand-written method converting a whole map (`IMap<K, B> convert(Map<K, A> map)`) is called as it is, as for iterables
 - Feature: a hand-written method converting a whole collection to or from a type which is not a collection (`String encode(IMap<String, int> map)`) is called on the whole collection: for every collection in class → class mappings, for the ones of fast_immutable_collections in class ↔ `Map` mappings
 - Fix: `BuiltList`, `BuiltSet` and `BuiltMap` targets whose items are converted by a generated method received the builders of the items instead of the items

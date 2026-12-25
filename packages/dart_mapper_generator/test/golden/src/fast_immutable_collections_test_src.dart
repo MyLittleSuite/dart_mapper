@@ -1676,6 +1676,62 @@ abstract class FicWholeOverItemMapper {
   IList<FicText> toTexts(IList<FicNumber> numbers) => const IListConst([]);
 }
 
+class FicAnything {
+  final Object notes;
+
+  const FicAnything({required this.notes});
+}
+
+abstract class FicBuiltAnything
+    implements Built<FicBuiltAnything, FicBuiltAnythingBuilder> {
+  Object get notes;
+
+  FicBuiltAnything._();
+
+  factory FicBuiltAnything([void Function(FicBuiltAnythingBuilder) updates]) =
+      _$FicBuiltAnything;
+}
+
+/// A collection is assigned as it is to a target which is not a collection.
+@ShouldGenerate(
+  r'''class FicAnythingMapperImpl extends FicAnythingMapper {
+  FicAnythingMapperImpl();
+
+  @override
+  FicAnything anything(FicNotesDto dto) {
+    return FicAnything(notes: dto.notes);
+  }
+
+  @override
+  FicBuiltAnything builtAnything(FicNotesDto dto) {
+    return FicBuiltAnything((b) => b..notes = dto.notes);
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicAnythingMapper {
+  FicAnything anything(FicNotesDto dto);
+
+  FicBuiltAnything builtAnything(FicNotesDto dto);
+}
+
+class FicLevelNames {
+  final IMap<String, FicLevel> levels;
+
+  const FicLevelNames({required this.levels});
+}
+
+/// Enum values are read by name: a map which already has them is rejected.
+@ShouldThrow(
+  "Field 'levels' of type 'IMap<String, FicLevel>' is not compatible with the map value type 'Map<String, FicLevel>'.\n"
+  "Fix: Declare the source map as Map<String, dynamic> (or Map<String, Object?>), declare a converter method from 'FicLevel' to 'FicLevel', or use callable.",
+)
+@Mapper()
+abstract class FicEnumValuesTypedMapMapper {
+  FicLevelNames fromMap(Map<String, Map<String, FicLevel>> map);
+}
+
 class FicUnlockedScores {
   final Map<String, int> scores;
 

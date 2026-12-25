@@ -476,7 +476,7 @@ Playlist fromMap(Map<String, dynamic> map) {
 }
 ```
 
-`ListSet` and `ListMap` are already a `Set` / `List` and a `Map`: they are written as they are and rebuilt on read (`ListSet.of(...)`, `ListMap.of(...)`).
+`ListSet` and `ListMap` are already a `Set` / `List` and a `Map`: they are written as they are, unless their keys or their items have to be converted (classes, enums, a converter), and rebuilt on read (`ListSet.of(...)`, `ListMap.of(...)`).
 
 ## Limitations
 

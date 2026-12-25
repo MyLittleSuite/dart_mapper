@@ -846,6 +846,12 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
       );
     }
 
+    // Enums are read by name: a decoded one cannot be put in an immutable
+    // collection.
+    if (immutable && extra == null && v.isEnum && t.isEnum) {
+      return false;
+    }
+
     final parameter = extra?.firstParameterType;
     if (extra != null && parameter != null) {
       if (parameter.isMapLikeSource) {
