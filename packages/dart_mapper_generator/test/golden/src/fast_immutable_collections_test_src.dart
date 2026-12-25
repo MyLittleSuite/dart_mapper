@@ -1603,6 +1603,79 @@ abstract class FicNullTextDefaultMapper {
   String join(IList<int> values) => '';
 }
 
+class FicQueue {
+  final ListSet<int> queue;
+
+  const FicQueue({required this.queue});
+}
+
+/// An expression is used as it is, without copying its value.
+@ShouldGenerate(
+  r'''class FicExpressionMapperImpl extends FicExpressionMapper {
+  FicExpressionMapperImpl();
+
+  @override
+  FicQueue queue(FicCounts counts) {
+    return FicQueue(queue: ListSet.of(counts.counts.reversed));
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicExpressionMapper {
+  @Mapping(
+    target: 'queue',
+    expression: 'ListSet.of(counts.counts.reversed)',
+  )
+  FicQueue queue(FicCounts counts);
+}
+
+class FicNumber {
+  final int value;
+
+  const FicNumber(this.value);
+}
+
+class FicText {
+  final String value;
+
+  const FicText({required this.value});
+}
+
+class FicNumbers {
+  final IList<FicNumber> items;
+
+  const FicNumbers(this.items);
+}
+
+class FicTexts {
+  final IList<FicText> items;
+
+  const FicTexts({required this.items});
+}
+
+class FicTextConverter {
+  const FicTextConverter();
+
+  FicText toText(FicNumber number) => FicText(value: '${number.value}');
+}
+
+/// The method converting the whole collection wins over the one converting its
+/// items, even if the latter comes from `uses`.
+@ShouldGenerate(
+  r'''  @override
+  FicTexts texts(FicNumbers numbers) {
+    return FicTexts(items: toTexts(numbers.items));
+  }''',
+  contains: true,
+)
+@Mapper(uses: {FicTextConverter})
+abstract class FicWholeOverItemMapper {
+  FicTexts texts(FicNumbers numbers);
+
+  IList<FicText> toTexts(IList<FicNumber> numbers) => const IListConst([]);
+}
+
 class FicUnlockedScores {
   final Map<String, int> scores;
 

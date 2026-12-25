@@ -41,6 +41,12 @@ class DefaultExpressionFactory extends ExpressionFactory {
       return super.basic(context);
     }
 
+    // An expression is already the immutable collection of the target.
+    if (context.expression != null &&
+        context.counterpartField.type.isFicCollection) {
+      return super.basic(context);
+    }
+
     // The default of a collection is a value of the target: it replaces the
     // converted collection, not the source.
     final field = context.field;

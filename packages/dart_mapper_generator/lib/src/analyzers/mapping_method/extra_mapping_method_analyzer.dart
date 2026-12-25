@@ -54,6 +54,15 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
     final source = context.source;
     final target = context.target;
 
+    // A method converting a whole immutable collection wins over the ones
+    // converting its items, wherever they are declared.
+    if (source.type.isFicCollection || target.type.isFicCollection) {
+      final whole = _findWholeMethod(context, source, target);
+      if (whole != null) {
+        return whole;
+      }
+    }
+
     final sourceField = _extractGeneric(source, counterpart: target);
     final targetField = _extractGeneric(target, counterpart: source);
 
@@ -150,6 +159,31 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
       bindings: bindings,
       behavior: behavior,
     );
+  }
+
+  static MappingMethod? _findWholeMethod(
+    AnalyzerContext context,
+    Field source,
+    Field target,
+  ) {
+    MapperUsage? find({required bool internally}) => context.findUsage(
+          target.type,
+          [source.type],
+          internally: internally,
+          useNullabilityForParams: false,
+          useNullabilityForReturn: false,
+        );
+
+    final external = find(internally: false);
+    if (external != null) {
+      return ExternalMappingMethod(mapperUsage: external);
+    }
+
+    final internal = find(internally: true);
+
+    return internal == null
+        ? null
+        : InternalMappingMethod(mapperUsage: internal);
   }
 
   static MapperUsage? _findCorrectMethodUsage({
