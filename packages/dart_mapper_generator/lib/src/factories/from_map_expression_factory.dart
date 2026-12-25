@@ -272,6 +272,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         nullable: nullable,
         defaultExpression: defaultExpression,
         extra: extra,
+        direct: direct,
       );
     }
 
@@ -283,6 +284,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         nullable: nullable,
         defaultExpression: defaultExpression,
         extra: extra,
+        direct: direct,
       );
     }
 
@@ -467,6 +469,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     required bool nullable,
     Expression? defaultExpression,
     MappingMethod? extra,
+    required bool direct,
   }) {
     final element = type.asGenerics?.firstOrNull;
     final elementName = element == null
@@ -522,7 +525,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     if (type.isBuiltList || type.isBuiltSet) {
       final builder = type.isBuiltList ? 'ListBuilder' : 'SetBuilder';
       final built = type.isBuiltList ? 'BuiltList' : 'BuiltSet';
-      result = _isBuiltTarget(context)
+      result = direct && _isBuiltTarget(context)
           ? refer(builder).call([result])
           : refer(built).property('of').call([result]);
     } else if (identity && type.isFicIList) {
@@ -544,6 +547,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     required bool nullable,
     Expression? defaultExpression,
     MappingMethod? extra,
+    required bool direct,
   }) {
     final generics = type.asGenerics;
     final key = generics?.firstOrNull;
@@ -602,7 +606,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     }
 
     if (type.isBuiltMap) {
-      result = _isBuiltTarget(context)
+      result = direct && _isBuiltTarget(context)
           ? refer('MapBuilder').call([result])
           : refer('BuiltMap').property('of').call([result]);
     } else if (type.isFicIMap) {

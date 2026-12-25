@@ -1818,6 +1818,54 @@ abstract class FicNullableItemsMapper {
   String? blankToNull(String value) => value.isEmpty ? null : value;
 }
 
+abstract class FicBuiltRounds
+    implements Built<FicBuiltRounds, FicBuiltRoundsBuilder> {
+  IMap<String, BuiltList<int>> get rounds;
+
+  BuiltList<int> get totals;
+
+  factory FicBuiltRounds([void Function(FicBuiltRoundsBuilder)? updates]) =>
+      throw UnimplementedError();
+}
+
+abstract class FicBuiltRoundsBuilder
+    implements Builder<FicBuiltRounds, FicBuiltRoundsBuilder> {
+  IMap<String, BuiltList<int>>? rounds;
+
+  late ListBuilder<int> totals;
+
+  factory FicBuiltRoundsBuilder() => throw UnimplementedError();
+}
+
+/// Only the collection assigned to the setter of the builder is a builder, the
+/// ones held by another collection are built.
+@ShouldGenerate(
+  r'''class FicBuiltRoundsMapperImpl extends FicBuiltRoundsMapper {
+  FicBuiltRoundsMapperImpl();
+
+  @override
+  FicBuiltRounds fromMap(Map<String, dynamic> map) {
+    return FicBuiltRounds(
+      (b) => b
+        ..rounds = (map['rounds'] as Map)
+            .map<String, BuiltList<int>>(
+              (key, value) => MapEntry(
+                key as String,
+                BuiltList.of(List<int>.from(value as Iterable)),
+              ),
+            )
+            .toIMap()
+        ..totals = ListBuilder(List<int>.from(map['totals'] as Iterable)),
+    );
+  }
+}
+''',
+)
+@Mapper()
+abstract class FicBuiltRoundsMapper {
+  FicBuiltRounds fromMap(Map<String, dynamic> map);
+}
+
 class FicUnlockedScores {
   final Map<String, int> scores;
 
