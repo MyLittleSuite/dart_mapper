@@ -47,9 +47,11 @@ class DefaultExpressionFactory extends ExpressionFactory {
     if (context.expressionMappingMethod == null &&
         (field is MapField || field is IterableField)) {
       final source = super.basic(context, applyDefault: false);
-      final converted = field is MapField
-          ? _createMap(context, field, source)
-          : _createIterable(context, source);
+      final converted = _convertsWhole(context)
+          ? _convertWhole(context, source)
+          : field is MapField
+              ? _createMap(context, field, source)
+              : _createIterable(context, source);
 
       return context.hasDefault
           ? converted.parenthesized.ifNullThen(defaultExpression(context))
@@ -83,6 +85,22 @@ class DefaultExpressionFactory extends ExpressionFactory {
     return basicExpression;
   }
 
+  /// Whether the extra mapping method converts the whole collection of the
+  /// source instead of its items.
+  bool _convertsWhole(ExpressionContext context) =>
+      context.extraMappingMethod?.convertsFrom(context.field.type) == true;
+
+  /// The call of the method converting the whole collection.
+  Expression _convertWhole(ExpressionContext context, Expression source) {
+    final method = refer(context.extraMappingMethod!.name);
+
+    return context.nullableSource
+        ? source.conditionalNull(
+            method.call([nonNullSource(context, source)]),
+          )
+        : method.call([source]);
+  }
+
   Expression _createMap(
     ExpressionContext context,
     MapField field,
@@ -92,17 +110,6 @@ class DefaultExpressionFactory extends ExpressionFactory {
     final sourceType = field.type;
     final targetType = context.counterpartField.type;
     final nullable = context.nullableSource;
-
-    // A method converting the whole map is called as it is.
-    final returnType = extra?.returnType;
-    if (returnType != null &&
-        (returnType.isMap || returnType.isFicIMapOfSets)) {
-      return nullable
-          ? basicExpression.conditionalNull(
-              refer(extra!.name).call([nonNullSource(context, basicExpression)]),
-            )
-          : refer(extra!.name).call([basicExpression]);
-    }
 
     if (extra == null && _isShared(sourceType, targetType)) {
       return basicExpression;
@@ -276,16 +283,6 @@ class DefaultExpressionFactory extends ExpressionFactory {
     final sourceField = context.field as IterableField;
     final targetField = context.counterpartField as IterableField;
     final nullable = context.nullableSource;
-
-    if (context.extraMappingMethod?.returnType?.isIterable == true) {
-      return nullable
-          ? basicExpression.conditionalNull(
-              refer(context.extraMappingMethod!.name).call(
-                [nonNullSource(context, basicExpression)],
-              ),
-            )
-          : refer(context.extraMappingMethod!.name).call([basicExpression]);
-    }
 
     final targetType = targetField.type;
     if (context.extraMappingMethod == null &&

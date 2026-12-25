@@ -46,6 +46,22 @@ extension MappingMethodExtension on MappingMethod {
         _ => null,
       };
 
+  /// Whether this method takes a value of the given [type], regardless of its
+  /// nullability.
+  bool convertsFrom(DartType type) => _isSame(firstParameterType, type);
+
+  /// Whether this method returns a value of the given [type], regardless of
+  /// its nullability.
+  bool convertsTo(DartType type) => _isSame(returnType, type);
+
+  static bool _isSame(DartType? a, DartType b) {
+    final system = (a?.element ?? b.element)?.library?.typeSystem;
+
+    return a != null &&
+        system != null &&
+        system.promoteToNonNull(a) == system.promoteToNonNull(b);
+  }
+
   /// Whether this method returns the builder of a built_value class instead
   /// of the class itself, as the generated private methods do.
   bool get returnsBuilder => switch (this) {

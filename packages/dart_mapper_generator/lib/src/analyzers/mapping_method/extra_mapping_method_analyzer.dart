@@ -57,6 +57,11 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
     final sourceField = _extractGeneric(source, counterpart: target);
     final targetField = _extractGeneric(target, counterpart: source);
 
+    // The collections of fast_immutable_collections held by another collection
+    // are converted by a declared method only.
+    final sourceItem = sourceField ?? _immutableItem(source);
+    final targetItem = targetField ?? _immutableItem(target);
+
     final sourceFields = _getNestedFields(sourceField);
     final targetFields = _getNestedFields(targetField);
 
@@ -65,8 +70,8 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
       source: source,
       target: target,
       internally: false,
-      sourceField: sourceField,
-      targetField: targetField,
+      sourceField: sourceItem,
+      targetField: targetItem,
       sourceFields: sourceFields,
       targetFields: targetFields,
     );
@@ -79,8 +84,8 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
       source: source,
       target: target,
       internally: true,
-      sourceField: sourceField,
-      targetField: targetField,
+      sourceField: sourceItem,
+      targetField: targetItem,
       sourceFields: sourceFields,
       targetFields: targetFields,
     );
@@ -227,6 +232,18 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
     }
 
     return null;
+  }
+
+  /// The item of the collection [field], when it is in turn a collection of
+  /// fast_immutable_collections.
+  static Field? _immutableItem(Field field) {
+    final item = switch (field) {
+      IterableField(:final item) => item,
+      MapField(:final value) => value,
+      _ => null,
+    };
+
+    return item?.type.isFicCollection == true ? item : null;
   }
 
   /// The field whose type is mapped by the extra mapping method: the field

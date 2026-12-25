@@ -761,13 +761,7 @@ class _ToMapBuilder {
     if (config.qualifiedBy.containsKey(key)) {
       extra = _qualified(key, source, type);
     } else {
-      extra = _findConverter(type);
-      if (extra == null) {
-        final leaf = _leafOf(type);
-        if (leaf != type) {
-          extra = _findConverter(leaf);
-        }
-      }
+      extra = _converters.findNested(type);
     }
 
     final passThrough = extra == null &&
@@ -892,10 +886,6 @@ class _ToMapBuilder {
     direction: MapConverterDirection.toMap,
     valueType: valueType,
   );
-
-  /// Looks for a method converting [type] into a map value: first among the
-  /// methods declared in the mapper, then in the `uses` mappers.
-  MappingMethod? _findConverter(DartType type) => _converters.find(type);
 
   // --------------------------------------------------------------------------
   // Generated private methods for nested classes

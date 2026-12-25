@@ -259,8 +259,12 @@ class FromMapExpressionFactory extends ExpressionFactory {
         staticType != null &&
         type.isFicImmutable &&
         _sameBase(staticType, type);
+    // A method can return the whole collection instead of its elements.
+    final whole =
+        extra != null && type.isFicCollection && extra.convertsTo(type);
+    final asLeaf = shared || whole;
 
-    if (!shared && type.isIterable) {
+    if (!asLeaf && type.isIterable) {
       return _readIterable(
         context,
         raw,
@@ -271,7 +275,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
       );
     }
 
-    if (!shared && type.isMap) {
+    if (!asLeaf && type.isMap) {
       return _readMap(
         context,
         raw,

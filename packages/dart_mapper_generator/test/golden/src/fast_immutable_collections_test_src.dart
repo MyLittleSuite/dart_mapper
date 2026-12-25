@@ -1343,3 +1343,120 @@ abstract class FicTypedMapMapper {
 
   FicScores fromMap(Map<String, IMap<String, int>> map);
 }
+
+class FicSettings {
+  final IMap<String, int> limits;
+  final IList<int>? order;
+  final List<IList<int>> groups;
+
+  const FicSettings({
+    required this.limits,
+    required this.order,
+    required this.groups,
+  });
+}
+
+class FicEncodedSettings {
+  final String limits;
+  final FicEncoded? order;
+  final List<FicEncoded> groups;
+
+  const FicEncodedSettings({
+    required this.limits,
+    required this.order,
+    required this.groups,
+  });
+}
+
+class FicEncoded {
+  final String value;
+
+  const FicEncoded(this.value);
+}
+
+/// Hand-written methods converting whole immutable collections to and from
+/// values which are not collections.
+@ShouldGenerate(
+  r'''class FicWholeConverterMapperImpl extends FicWholeConverterMapper {
+  FicWholeConverterMapperImpl();
+
+  @override
+  Map<String, dynamic> toMap(FicSettings settings) {
+    return {
+      'limits': limitsToString(settings.limits),
+      'order': settings.order != null ? orderToEncoded(settings.order!) : null,
+      'groups': settings.groups.map((item) => orderToEncoded(item)).toList(),
+    };
+  }
+
+  @override
+  FicSettings fromMap(Map<String, dynamic> map) {
+    return FicSettings(
+      limits: limitsFromString(map['limits'] as String),
+      order: map['order'] != null
+          ? orderFromEncoded(map['order'] as FicEncoded)
+          : null,
+      groups: (map['groups'] as Iterable)
+          .map<IList<int>>((e) => orderFromEncoded(e as FicEncoded))
+          .toList(),
+    );
+  }
+
+  @override
+  FicEncodedSettings encode(FicSettings settings) {
+    return FicEncodedSettings(
+      limits: limitsToString(settings.limits),
+      order: settings.order != null ? orderToEncoded(settings.order!) : null,
+      groups: settings.groups
+          .map((item) => orderToEncoded(item))
+          .toList(growable: true),
+    );
+  }
+
+  @override
+  FicSettings decode(FicEncodedSettings settings) {
+    return FicSettings(
+      limits: limitsFromString(settings.limits),
+      order: settings.order != null ? orderFromEncoded(settings.order!) : null,
+      groups: settings.groups
+          .map((item) => orderFromEncoded(item))
+          .toList(growable: true),
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicWholeConverterMapper {
+  Map<String, dynamic> toMap(FicSettings settings);
+
+  FicSettings fromMap(Map<String, dynamic> map);
+
+  FicEncodedSettings encode(FicSettings settings);
+
+  FicSettings decode(FicEncodedSettings settings);
+
+  String limitsToString(IMap<String, int> limits) => '';
+
+  IMap<String, int> limitsFromString(String limits) => const IMapConst({});
+
+  FicEncoded orderToEncoded(IList<int> order) => const FicEncoded('');
+
+  IList<int> orderFromEncoded(FicEncoded order) => const IListConst([]);
+}
+
+class FicUnlockedScores {
+  final Map<String, int> scores;
+
+  const FicUnlockedScores({required this.scores});
+}
+
+/// An `IMap` is not a `Map`: it cannot be read as another map.
+@ShouldThrow(
+  "Field 'scores' of type 'Map<String, int>' is not compatible with the map value type 'IMap<String, int>'.\n"
+  "Fix: Declare the source map as Map<String, dynamic> (or Map<String, Object?>) or use callable.",
+)
+@Mapper()
+abstract class FicIncompatibleTypedMapMapper {
+  FicUnlockedScores fromMap(Map<String, IMap<String, int>> map);
+}

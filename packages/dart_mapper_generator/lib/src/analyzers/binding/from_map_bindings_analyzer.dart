@@ -638,14 +638,14 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
   }
 
   MappingMethod? _extraFor(_Run run, DartType type, Set<String> visiting) {
+    final declared = run.converters.findNested(type);
+    if (declared != null) {
+      return declared;
+    }
+
     final leaf = _leaf(type);
     if (leaf is DynamicType || leaf.isDartCoreObject) {
       return null;
-    }
-
-    final declared = run.converters.find(leaf);
-    if (declared != null) {
-      return declared;
     }
 
     return needsGeneratedMapping(leaf) ? _generate(run, leaf, visiting) : null;
@@ -785,17 +785,26 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     _Run run,
     DartType value,
     DartType target,
-    MappingMethod? extra,
-  ) {
+    MappingMethod? extra, {
+    bool nested = false,
+  }) {
     final system = run.typeSystem;
     final v = system.promoteToNonNull(value);
     final t = system.promoteToNonNull(target);
 
     // Collections of the same kind (iterable to iterable, map to map) are
-    // compatible when their keys and their elements (or map values) are.
+    // compatible when their keys and their elements (or map values) are,
+    // unless a method converts the whole collection.
+    final convertsWhole = extra != null && extra.convertsTo(t);
     final valueElement = _elementOf(v);
     final targetElement = _elementOf(t);
-    if (valueElement != null && targetElement != null) {
+    if (!convertsWhole && valueElement != null && targetElement != null) {
+      // An `IMap` is not a `Map`: it is shared with a field of the same type,
+      // it cannot be read as another map.
+      if ((v.isFicIMap && (nested || v != t)) ||
+          (v.isBuiltMap && t.isFicIMap)) {
+        return false;
+      }
       // A map is never read as an iterable (or the other way around), not
       // even through a converter of the elements.
       if (v.isIterable != t.isIterable) {
@@ -805,7 +814,7 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
         return false;
       }
 
-      return _compatible(run, valueElement, targetElement, extra);
+      return _compatible(run, valueElement, targetElement, extra, nested: true);
     }
 
     final parameter = extra?.firstParameterType;

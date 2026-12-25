@@ -28,6 +28,7 @@ import 'package:dart_mapper_generator/src/extensions/class_element.dart';
 import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/extensions/element.dart';
 import 'package:dart_mapper_generator/src/extensions/expression.dart';
+import 'package:dart_mapper_generator/src/extensions/mapping_method.dart';
 import 'package:dart_mapper_generator/src/factories/expression_factory.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/external_mapping_method.dart';
@@ -55,9 +56,20 @@ class BuiltExpressionFactory extends ExpressionFactory {
         return defaultFactory.create(context);
       }
 
-      if (context.field is MapField) {
+      // A method can turn a whole collection of fast_immutable_collections into
+      // something which is not a collection.
+      final convertsWhole = !targetType.isMap &&
+          !targetType.isIterable &&
+          context.field.type.isFicCollection &&
+          context.extraMappingMethod?.convertsFrom(context.field.type) == true;
+
+      if (convertsWhole && !targetType.isBuiltValue) {
+        return defaultFactory.create(context);
+      }
+
+      if (!convertsWhole && context.field is MapField) {
         return _createBuilder(context, 'MapBuilder', empty: literal({}));
-      } else if (context.field is IterableField) {
+      } else if (!convertsWhole && context.field is IterableField) {
         final isSet = targetType.isBuiltSet ||
             (!targetType.isBuiltList && context.field.type.isSet);
 
@@ -66,7 +78,8 @@ class BuiltExpressionFactory extends ExpressionFactory {
           isSet ? 'SetBuilder' : 'ListBuilder',
           empty: literal(isSet ? {} : []),
         );
-      } else if ((context.field is NestedField ||
+      } else if ((convertsWhole ||
+              context.field is NestedField ||
               // `Object` sources are plain assignments, except when an
               // external method turns them into a built_value target.
               (context.field.type.isDartCoreObject &&

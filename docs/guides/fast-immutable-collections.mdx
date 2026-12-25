@@ -375,7 +375,7 @@ Maps:
 | `IMapOfSets<K, V>` | `Map<K, Set<V>>` | `.unlock` |
 | `IMapOfSets<K, V>` | `IMap<K, ISet<V>>` | `.asIMap()` |
 
-A hand-written method of the mapper taking and returning the whole collection, such as `IList<Track> toTracks(List<TrackDto> tracks) => ...`, is called instead of converting the items one by one. A [`callable`](/guides/callable-mapping) replaces the conversion altogether:
+A hand-written method of the mapper taking and returning the whole collection, such as `IList<Track> toTracks(List<TrackDto> tracks) => ...`, is called instead of converting the items one by one. So is a method converting it to or from a type which is not a collection (`String encode(IMap<String, int> plays) => ...`), in class ↔ Map mappings too. A [`callable`](/guides/callable-mapping) replaces the conversion altogether:
 
 ```dart
 IList<Track> _toTracks(List<TrackDto> tracks) =>
