@@ -1792,6 +1792,32 @@ abstract class FicNormalizedItemsMapper {
   int round(num value) => value.round();
 }
 
+class FicTags {
+  final ISet<String> tags;
+
+  const FicTags({required this.tags});
+}
+
+/// Items which become nullable are stored in a list, as any converted item.
+@ShouldGenerate(
+  r'''class FicNullableItemsMapperImpl extends FicNullableItemsMapper {
+  FicNullableItemsMapperImpl();
+
+  @override
+  Map<String, List<String?>> toMap(FicTags tags) {
+    return {'tags': tags.tags.map((item) => blankToNull(item)).toList()};
+  }
+}
+''',
+)
+@Mapper()
+abstract class FicNullableItemsMapper {
+  @Mapping(target: 'tags', qualifiedBy: 'blankToNull')
+  Map<String, List<String?>> toMap(FicTags tags);
+
+  String? blankToNull(String value) => value.isEmpty ? null : value;
+}
+
 class FicUnlockedScores {
   final Map<String, int> scores;
 

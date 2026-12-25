@@ -143,8 +143,7 @@ class ToMapExpressionFactory extends ExpressionFactory {
         wireType.isIterable ? wireType.asGenerics?.firstOrNull : null;
     if (sourceItem == null || wireItem == null) return (source, false);
 
-    final itemChanged = !_same(sourceItem, wireItem);
-    if (!itemChanged && context.extraMappingMethod == null) {
+    if (context.extraMappingMethod == null && _same(sourceItem, wireItem)) {
       final plainName = sourceType.isBuiltList || sourceType.isFicIList
           ? 'toList'
           : sourceType.isBuiltSet || sourceType.isFicISet
@@ -178,12 +177,12 @@ class ToMapExpressionFactory extends ExpressionFactory {
       _closure([itemName], converted)
     ]);
 
-    // Converted items of the same type are stored in a collection of the same
-    // kind.
-    final keepsSet = !itemChanged &&
-        (sourceType.isSet || sourceType.isFicISet || sourceType.isFicListSet);
-
-    return (mapped.property(keepsSet ? 'toSet' : 'toList').call([]), false);
+    // The collection declared by the bindings: a set only when converted items
+    // keep their exact type, nullability included.
+    return (
+      mapped.property(wireType.isSet ? 'toSet' : 'toList').call([]),
+      false,
+    );
   }
 
   (Expression, bool) _convertMap(
