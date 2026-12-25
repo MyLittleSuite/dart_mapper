@@ -9,6 +9,7 @@
 - Fix: `BuiltList`, `BuiltSet` and `BuiltMap` fields of standard and Freezed classes are built (`BuiltList.of(...)`) instead of receiving a `List` or a `Map`
 - Fix: the items of the sets of an `IMapOfSets` are converted from and to `Map<K, Set<V>>`, `IMap<K, ISet<V>>`, `ListMap` and `BuiltMap` too, and these targets are constructed instead of receiving the `IMapOfSets`
 - Fix: the sets of an `IMapOfSets` are converted to the set type of the target map (`IMap<K, Set<V>>`, `Map<K, ISet<V>>`) or to `List`, `IList` or `BuiltList` values, and left unchanged for `Iterable`
+- Fix: a field whose type is the value type of the map (`Map<String, BuiltList<int>> toMap(...)`) is stored as it is instead of being converted to a `dart:core` collection
 - Fix: the default of a fast_immutable_collections field read from a `Map` is applied after the conversion of the source: its items are not converted again
 - Fix: `defaultValue` on a collection field of a class → class mapping (`List`, `Set`, `Map`, built and immutable collections) generated code that did not compile. It is now the fallback of the converted collection, a value of the target type
 - Fix: `forceNonNull` on a collection field generated a null-aware access (`dto.items!?.map(...)`) that did not compile with a non-nullable target

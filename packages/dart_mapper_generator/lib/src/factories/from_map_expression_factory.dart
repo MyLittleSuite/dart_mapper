@@ -253,7 +253,14 @@ class FromMapExpressionFactory extends ExpressionFactory {
     DartType? staticType,
     bool bang = false,
   }) {
-    if (type.isIterable) {
+    // The values of the map are already the immutable collection of the field,
+    // such as `Map<String, IMap<String, int>>`: they are shared.
+    final shared = extra == null &&
+        staticType != null &&
+        type.isFicImmutable &&
+        _sameBase(staticType, type);
+
+    if (!shared && type.isIterable) {
       return _readIterable(
         context,
         raw,
@@ -264,7 +271,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
       );
     }
 
-    if (type.isMap) {
+    if (!shared && type.isMap) {
       return _readMap(
         context,
         raw,

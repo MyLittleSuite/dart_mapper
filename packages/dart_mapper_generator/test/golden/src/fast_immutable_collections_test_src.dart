@@ -1313,3 +1313,33 @@ class FicNullableRawPlaysDto {
 
   const FicNullableRawPlaysDto(this.plays);
 }
+
+class FicScores {
+  final IMap<String, int> scores;
+
+  const FicScores({required this.scores});
+}
+
+/// Maps whose value type is the immutable collection itself.
+@ShouldGenerate(
+  r'''class FicTypedMapMapperImpl extends FicTypedMapMapper {
+  FicTypedMapMapperImpl();
+
+  @override
+  Map<String, IMap<String, int>> toMap(FicScores model) {
+    return {'scores': model.scores};
+  }
+
+  @override
+  FicScores fromMap(Map<String, IMap<String, int>> map) {
+    return FicScores(scores: map['scores'] as IMap<String, int>);
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicTypedMapMapper {
+  Map<String, IMap<String, int>> toMap(FicScores model);
+
+  FicScores fromMap(Map<String, IMap<String, int>> map);
+}

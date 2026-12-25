@@ -91,6 +91,10 @@ class ToMapExpressionFactory extends ExpressionFactory {
       return _call(extra, source, nullable, parenthesizeSource);
     }
 
+    // The value type of the map can be the type of the field itself, such as
+    // `Map<String, IMap<String, int>>`: nothing to convert.
+    if (_same(sourceType, wireType)) return (source, false);
+
     if (sourceType.isEnum) {
       if (wireType.isEnum) return (source, false);
 
