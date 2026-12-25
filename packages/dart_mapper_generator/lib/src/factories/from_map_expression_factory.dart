@@ -463,6 +463,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         : context.resolveType(element, withNullability: element.isNullable);
     final isSet = type.isSet;
     final identity = extra == null && !_needsConversion(element);
+    final folded = _foldedDefault(type, defaultExpression);
 
     Expression result;
     if (identity) {
@@ -472,7 +473,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
           ..types.add(refer(elementName)),
       ).newInstanceNamed(
         'from',
-        [_container(raw, 'Iterable', defaultExpression, parenthesized: false)],
+        [_container(raw, 'Iterable', folded, parenthesized: false)],
       );
     } else {
       final converted = _read(
@@ -483,7 +484,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         extra: extra,
       );
       final mapped =
-          _container(raw, 'Iterable', defaultExpression).property('map').call(
+          _container(raw, 'Iterable', folded).property('map').call(
         [
           Method(
             (b) => b
@@ -522,7 +523,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
     }
 
     return _guard(raw, nullable, defaultExpression, result,
-        defaultFolded: true);
+        defaultFolded: !type.isFicCollection);
   }
 
   Expression _readMap(
@@ -544,9 +545,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         : context.resolveType(value, withNullability: value.isNullable);
     final convertsKey = key != null && key.isEnum;
     final convertsValue = extra != null || _needsConversion(value);
-    // An `IMap` is not a `Map`: its default cannot be the fallback of the
-    // source map, it is the fallback of the converted one.
-    final folded = type.isFicIMap ? null : defaultExpression;
+    final folded = _foldedDefault(type, defaultExpression);
 
     Expression result;
     if (!convertsKey && !convertsValue) {
@@ -602,8 +601,15 @@ class FromMapExpressionFactory extends ExpressionFactory {
     }
 
     return _guard(raw, nullable, defaultExpression, result,
-        defaultFolded: !type.isFicIMap);
+        defaultFolded: !type.isFicCollection);
   }
+
+  /// The default given to the source of a collection of the given [type]. The
+  /// one of a fast_immutable_collections collection is a value of the target:
+  /// it is the fallback of the converted collection, its items must not be
+  /// converted again.
+  Expression? _foldedDefault(DartType type, Expression? defaultExpression) =>
+      type.isFicCollection ? null : defaultExpression;
 
   /// The class of the fast_immutable_collections collection [type], with
   /// the prefix of its import.

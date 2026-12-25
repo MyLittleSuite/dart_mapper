@@ -72,6 +72,17 @@ class ExpressionContext with AliasesMixin {
     this.sources,
     this.sourceAccessChains,
   });
+
+  /// Whether the members of the source are accessed with `?.`. A null-aware
+  /// link of the [accessChain] already short-circuits the ones after it.
+  bool get nullAwareAccess => field.nullable && !forceNonNull;
+
+  bool get hasNullableChain =>
+      accessChain?.any((link) => link.$2) ?? false;
+
+  /// Whether the source can evaluate to `null`.
+  bool get nullableSource =>
+      !forceNonNull && (field.nullable || hasNullableChain);
 }
 
 abstract class ExpressionFactory {
@@ -140,14 +151,17 @@ abstract class ExpressionFactory {
 
     // defaultValue handling: wrap with ?? after callable/transformation.
     if (applyDefault && context.defaultValue != null) {
-      final defaultExpr = context.counterpartField.type.isDartCoreString
-          ? literalString(context.defaultValue!)
-          : CodeExpression(Code(context.defaultValue!));
-      finalExpr = finalExpr.ifNullThen(defaultExpr);
+      finalExpr = finalExpr.ifNullThen(defaultExpression(context));
     }
 
     return finalExpr;
   }
+
+  /// The `defaultValue` of the [context], which must be given.
+  Expression defaultExpression(ExpressionContext context) =>
+      context.counterpartField.type.isDartCoreString
+          ? literalString(context.defaultValue!)
+          : CodeExpression(Code(context.defaultValue!));
 
   Expression sourceOnly(ExpressionContext context) {
     Expression result;
@@ -164,10 +178,15 @@ abstract class ExpressionFactory {
           : refer(context.field.name);
     }
     if (context.forceNonNull == true) {
-      result = result.nullChecked;
+      // `a?.b!.c` is null when `a` is: the parentheses end the null-aware chain.
+      result = nonNullSource(context, result);
     }
     return result;
   }
+
+  /// The [source] expression followed by `!`.
+  Expression nonNullSource(ExpressionContext context, Expression source) =>
+      (context.hasNullableChain ? source.parenthesized : source).nullChecked;
 
   Expression _transformation(
     ExpressionContext context, {

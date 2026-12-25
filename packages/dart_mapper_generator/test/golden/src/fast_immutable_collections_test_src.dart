@@ -1035,3 +1035,186 @@ abstract class FicConversionMapper {
   FicKeyed fromMap(Map<String, dynamic> map);
   Map<String, dynamic> toMap(FicKeyed model);
 }
+
+// --- Defaults, forceNonNull and nullable chains of collections ---
+
+class FicFallbackDto {
+  final List<FicTrackDto>? tracks;
+  final List<int>? queue;
+  final IList<int>? plain;
+  final List<int>? forced;
+  final Map<String, int>? forcedMap;
+
+  const FicFallbackDto(
+    this.tracks,
+    this.queue,
+    this.plain,
+    this.forced,
+    this.forcedMap,
+  );
+}
+
+class FicFallback {
+  final IList<FicTrack> tracks;
+  final ListSet<int> queue;
+  final List<int> plain;
+  final IList<int> forced;
+  final IMap<String, int> forcedMap;
+
+  const FicFallback({
+    required this.tracks,
+    required this.queue,
+    required this.plain,
+    required this.forced,
+    required this.forcedMap,
+  });
+}
+
+class FicChainDto {
+  final FicFallbackDto? inner;
+
+  const FicChainDto(this.inner);
+}
+
+class FicChain {
+  final ListSet<int>? queue;
+  final IList<int> forced;
+
+  const FicChain({required this.queue, required this.forced});
+}
+
+@ShouldGenerate(
+  r'''class FicFallbackMapperImpl extends FicFallbackMapper {
+  FicFallbackMapperImpl();
+
+  @override
+  FicFallback convert(FicFallbackDto dto) {
+    return FicFallback(
+      tracks:
+          (dto.tracks
+              ?.map((item) => _mapFicTrackDtoToFicTrack(item))
+              .toIList()) ??
+          const IList.empty(),
+      queue:
+          (dto.queue != null ? ListSet.of(dto.queue!) : null) ??
+          ListSet.empty(),
+      plain:
+          (dto.plain?.map((item) => item).toList(growable: true)) ?? const [],
+      forced: dto.forced!.toIList(),
+      forcedMap: dto.forcedMap!.toIMap(),
+    );
+  }
+
+  @override
+  FicChain chain(FicChainDto dto) {
+    return FicChain(
+      queue: dto.inner?.queue != null ? ListSet.of((dto.inner?.queue)!) : null,
+      forced: (dto.inner?.forced)!.toIList(),
+    );
+  }
+
+  FicTrack _mapFicTrackDtoToFicTrack(FicTrackDto ficTrackDto) {
+    return FicTrack(id: ficTrackDto.id);
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicFallbackMapper {
+  @Mapping(target: 'tracks', defaultValue: 'const IList.empty()')
+  @Mapping(target: 'queue', defaultValue: 'ListSet.empty()')
+  @Mapping(target: 'plain', defaultValue: 'const []')
+  @Mapping(target: 'forced', forceNonNull: true)
+  @Mapping(target: 'forcedMap', forceNonNull: true)
+  FicFallback convert(FicFallbackDto dto);
+
+  @Mapping(target: 'queue', source: 'inner.queue')
+  @Mapping(target: 'forced', source: 'inner.forced', forceNonNull: true)
+  FicChain chain(FicChainDto dto);
+}
+
+class FicKeys {
+  final IList<FicKey> items;
+
+  const FicKeys({required this.items});
+}
+
+@ShouldGenerate(
+  r'''class FicMapDefaultMapperImpl extends FicMapDefaultMapper {
+  FicMapDefaultMapperImpl();
+
+  @override
+  FicKeys fromMap(Map<String, dynamic> map) {
+    return FicKeys(
+      items: map['items'] != null
+          ? (map['items'] as Iterable)
+                .map<FicKey>((e) => FicKey.values.byName(e as String))
+                .toIList()
+          : const IListConst([FicKey.first]),
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicMapDefaultMapper {
+  @Mapping(target: 'items', defaultValue: 'const IListConst([FicKey.first])')
+  FicKeys fromMap(Map<String, dynamic> map);
+}
+
+class FicNullableNotesDto {
+  final IList<String>? notes;
+
+  const FicNullableNotesDto(this.notes);
+}
+
+abstract class FicBuiltNotes
+    implements Built<FicBuiltNotes, FicBuiltNotesBuilder> {
+  BuiltList<String> get notes;
+
+  factory FicBuiltNotes([void Function(FicBuiltNotesBuilder)? updates]) =>
+      throw UnimplementedError();
+}
+
+abstract class FicBuiltNotesBuilder
+    implements Builder<FicBuiltNotes, FicBuiltNotesBuilder> {
+  ListBuilder<String>? notes;
+
+  factory FicBuiltNotesBuilder() => throw UnimplementedError();
+}
+
+@ShouldGenerate(
+  r'''class FicBuiltFallbackMapperImpl extends FicBuiltFallbackMapper {
+  FicBuiltFallbackMapperImpl();
+
+  @override
+  FicBuiltNotes withDefault(FicNullableNotesDto dto) {
+    return FicBuiltNotes(
+      (b) => b
+        ..notes = ListBuilder(
+          (dto.notes?.map((item) => item).toList(growable: true)) ??
+              BuiltList(),
+        ),
+    );
+  }
+
+  @override
+  FicBuiltNotes forced(FicNullableNotesDto dto) {
+    return FicBuiltNotes(
+      (b) => b
+        ..notes = ListBuilder(
+          dto.notes!.map((item) => item).toList(growable: true),
+        ),
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicBuiltFallbackMapper {
+  @Mapping(target: 'notes', defaultValue: 'BuiltList()')
+  FicBuiltNotes withDefault(FicNullableNotesDto dto);
+
+  @Mapping(target: 'notes', forceNonNull: true)
+  FicBuiltNotes forced(FicNullableNotesDto dto);
+}

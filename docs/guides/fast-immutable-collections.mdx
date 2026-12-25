@@ -388,6 +388,24 @@ abstract class PlaylistMapper {
 }
 ```
 
+## Default Values
+
+A `defaultValue` is a value of the target: it replaces the converted collection when the source is `null`, and its items are not converted.
+
+```dart
+@Mapping(target: 'tracks', defaultValue: 'const IList.empty()')
+@Mapping(target: 'queue', defaultValue: 'ListSet.empty()')
+@Mapping(target: 'genres', defaultValue: 'IMapOfSets()')
+Playlist toPlaylist(PlaylistDto dto);
+```
+
+```dart
+tracks: (dto.tracks?.map((item) => _mapTrackDtoToTrack(item)).toIList()) ??
+    const IList.empty(),
+```
+
+The same applies to the collections read [from a `Map`](#mapping-to-and-from-maps).
+
 ## Mapping to and from Maps
 
 In a [class ↔ Map mapping](/guides/map-mapping), `IList`, `ISet` and `IMap` are written as plain collections and rebuilt on read:
@@ -451,6 +469,7 @@ Playlist fromMap(Map<String, dynamic> map) {
 | Limitation | Workaround |
 |------------|------------|
 | An `IMapOfSets` is not converted in class ↔ Map mappings: it is written as it is and read with a cast | a [`callable`](/guides/callable-mapping) |
+| In class → class mappings, a collection inside another collection is not converted to a different type (`List<List<int>>` → `IList<IList<int>>`), as for `dart:core` collections. The sets of an `IMapOfSets` are | a hand-written method converting the whole collection, or a [`callable`](/guides/callable-mapping) |
 | The configuration of a collection (`ConfigList`, `ConfigSet`, `ConfigMap`) is not carried over to a collection of another type: the default one is used | a [`callable`](/guides/callable-mapping) |
 
 ## Run the Generator

@@ -56,44 +56,16 @@ class BuiltExpressionFactory extends ExpressionFactory {
       }
 
       if (context.field is MapField) {
-        final basicExpression = super.basic(context);
-        final convertedMap = defaultFactory.create(context);
-
-        final builtMapExpression = refer('MapBuilder').call([
-          convertedMap,
-        ]);
-
-        return (context.field.nullable)
-            ? basicExpression.isNotNull.conditional(
-          builtMapExpression,
-          literalNull,
-        )
-            : builtMapExpression;
+        return _createBuilder(context, 'MapBuilder');
       } else if (context.field is IterableField) {
-        final basicExpression = super.basic(context);
         final isSet = targetType.isBuiltSet ||
             (!targetType.isBuiltList && context.field.type.isSet);
 
-        if (context.field.type.isIterable) {
-          final cloneExpression = refer(
-            isSet ? 'SetBuilder' : 'ListBuilder',
-          ).call(
-            [
-              context.field.nullable
-                  ? defaultFactory
-                      .create(context)
-                      .ifNullThen(literal(isSet ? {} : []))
-                  : defaultFactory.create(context),
-            ],
-          );
-
-          return (context.field.nullable)
-              ? basicExpression.isNotNull.conditional(
-            cloneExpression,
-            literalNull,
-          )
-              : cloneExpression;
-        }
+        return _createBuilder(
+          context,
+          isSet ? 'SetBuilder' : 'ListBuilder',
+          empty: literal(isSet ? {} : []),
+        );
       } else if ((context.field is NestedField ||
               // `Object` sources are plain assignments, except when an
               // external method turns them into a built_value target.
@@ -143,5 +115,26 @@ class BuiltExpressionFactory extends ExpressionFactory {
     }
 
     return defaultFactory.create(context);
+  }
+
+  /// The [builder] of a built collection, made of the converted source: `null`
+  /// when the source is, unless a default is given. [empty] is the fallback of
+  /// a null-aware conversion, which is never null once the source is checked.
+  Expression _createBuilder(
+    ExpressionContext context,
+    String builder, {
+    Expression? empty,
+  }) {
+    final converted = defaultFactory.create(context);
+    if (context.defaultValue != null || !context.nullableSource) {
+      return refer(builder).call([converted]);
+    }
+
+    return super.basic(context).isNotNull.conditional(
+          refer(builder).call([
+            empty != null ? converted.ifNullThen(empty) : converted,
+          ]),
+          literalNull,
+        );
   }
 }

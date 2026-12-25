@@ -9,7 +9,10 @@
 - Fix: `BuiltList`, `BuiltSet` and `BuiltMap` fields of standard and Freezed classes are built (`BuiltList.of(...)`) instead of receiving a `List` or a `Map`
 - Fix: the items of the sets of an `IMapOfSets` are converted from and to `Map<K, Set<V>>`, `IMap<K, ISet<V>>`, `ListMap` and `BuiltMap` too, and these targets are constructed instead of receiving the `IMapOfSets`
 - Fix: the sets of an `IMapOfSets` are converted to the set type of the target map (`IMap<K, Set<V>>`, `Map<K, ISet<V>>`) or to `List`, `IList` or `BuiltList` values, and left unchanged for `Iterable`
-- Fix: the default of an `IMap` field read from a `Map` is applied after the conversion of the source map
+- Fix: the default of a fast_immutable_collections field read from a `Map` is applied after the conversion of the source: its items are not converted again
+- Fix: `defaultValue` on a collection field of a class → class mapping (`List`, `Set`, `Map`, built and immutable collections) generated code that did not compile. It is now the fallback of the converted collection, a value of the target type
+- Fix: `forceNonNull` on a collection field generated a null-aware access (`dto.items!?.map(...)`) that did not compile with a non-nullable target
+- Fix: `forceNonNull` with a nullable dot-notation source ends the null-aware chain (`(dto.inner?.items)!`), and nullable chains are checked before constructing `ListSet`, `ListMap`, `IMapOfSets` and built collections
 - Feature: `@ValueMapping(target: ValueMapping.throwError)` generates `throw ArgumentError(...)` for the matching source, in every direction (enum → enum, enum → `String`/`int`/..., `String`/`int`/... → enum), with nullable and non-nullable return types. It works with a specific value, `anyRemaining`, `anyUnmapped` and `nullValue`; `errorMessage` replaces the default message (#144)
 - Breaking (build error only): the validations of enum → enum mappings now apply to enum → `String`/`int`/... and `String`/`int`/... → enum as well. Mappers with an invalid configuration that used to compile must be adjusted (#144):
   - `<ANY_REMAINING>` and `<ANY_UNMAPPED>` on the same method

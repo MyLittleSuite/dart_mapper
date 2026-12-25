@@ -41,20 +41,18 @@ class DefaultExpressionFactory extends ExpressionFactory {
       return super.basic(context);
     }
 
-    // Apply the target default after converting between map representations.
-    if (context.expressionMappingMethod == null && context.field is MapField) {
-      final deferDefault = context.defaultValue != null &&
-          (context.field.type.isFicCollection ||
-              context.counterpartField.type.isFicCollection);
-      final converted = _createMap(
-        context,
-        context.field as MapField,
-        super.basic(context, applyDefault: !deferDefault),
-      );
-      return deferDefault
-          ? converted.parenthesized.ifNullThen(
-              CodeExpression(Code(context.defaultValue!)),
-            )
+    // The default of a collection is a value of the target: it replaces the
+    // converted collection, not the source.
+    final field = context.field;
+    if (context.expressionMappingMethod == null &&
+        (field is MapField || field is IterableField)) {
+      final source = super.basic(context, applyDefault: false);
+      final converted = field is MapField
+          ? _createMap(context, field, source)
+          : _createIterable(context, source);
+
+      return context.defaultValue != null
+          ? converted.parenthesized.ifNullThen(defaultExpression(context))
           : converted;
     }
 
@@ -74,9 +72,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     }
 
     if (context.expressionMappingMethod == null) {
-      if (context.field is IterableField) {
-        return _createIterable(context);
-      } else if ((context.field is NestedField ||
+      if ((context.field is NestedField ||
               context.field is EnumField ||
               context.field is PrimitiveField) &&
           context.extraMappingMethod != null) {
@@ -95,7 +91,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     final extra = context.extraMappingMethod;
     final sourceType = field.type;
     final targetType = context.counterpartField.type;
-    final nullable = field.nullable && !context.forceNonNull;
+    final nullable = context.nullableSource;
 
     // A method converting the whole map is called as it is.
     final returnType = extra?.returnType;
@@ -103,7 +99,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
         (returnType.isMap || returnType.isFicIMapOfSets)) {
       return nullable
           ? basicExpression.conditionalNull(
-              refer(extra!.name).call([basicExpression.nullChecked]),
+              refer(extra!.name).call([nonNullSource(context, basicExpression)]),
             )
           : refer(extra!.name).call([basicExpression]);
     }
@@ -131,9 +127,9 @@ class DefaultExpressionFactory extends ExpressionFactory {
               ])
             : receiver;
 
-    final entries = mapped(basicExpression, nullAware: field.nullable);
+    final entries = mapped(basicExpression, nullAware: context.nullAwareAccess);
     Expression access(Expression receiver, String name) =>
-        field.nullable && !converts
+        context.nullAwareAccess && !converts
             ? receiver.nullSafeProperty(name)
             : receiver.property(name);
 
@@ -196,10 +192,10 @@ class DefaultExpressionFactory extends ExpressionFactory {
   ) {
     final sourceType = field.type;
     final targetType = context.counterpartField.type;
-    final nullable = field.nullable && !context.forceNonNull;
+    final nullable = context.nullableSource;
     final converts = context.extraMappingMethod != null;
 
-    Expression access(String name) => field.nullable
+    Expression access(String name) => context.nullAwareAccess
         ? basicExpression.nullSafeProperty(name)
         : basicExpression.property(name);
 
@@ -273,17 +269,19 @@ class DefaultExpressionFactory extends ExpressionFactory {
     return sets(access('unlock'), changesSets: changesSets);
   }
 
-  Expression _createIterable(ExpressionContext context) {
+  Expression _createIterable(
+    ExpressionContext context,
+    Expression basicExpression,
+  ) {
     final sourceField = context.field as IterableField;
     final targetField = context.counterpartField as IterableField;
-    final basicExpression = super.basic(context);
-    final nullable = sourceField.nullable && !context.forceNonNull;
+    final nullable = context.nullableSource;
 
     if (context.extraMappingMethod?.returnType?.isIterable == true) {
       return nullable
           ? basicExpression.conditionalNull(
               refer(context.extraMappingMethod!.name).call(
-                [basicExpression.nullChecked],
+                [nonNullSource(context, basicExpression)],
               ),
             )
           : refer(context.extraMappingMethod!.name).call([basicExpression]);
@@ -295,7 +293,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
       return basicExpression;
     }
 
-    final mapProperty = sourceField.nullable
+    final mapProperty = context.nullAwareAccess
         ? basicExpression.nullSafeProperty('map')
         : basicExpression.property('map');
     final cloneExpression = mapProperty.call([_itemClosure(context)]);
@@ -322,7 +320,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
 
     Expression immutable(String name) => converts
         ? cloneExpression.property(name).call([])
-        : (sourceField.nullable
+        : (context.nullAwareAccess
                 ? basicExpression.nullSafeProperty(name)
                 : basicExpression.property(name))
             .call([]);
@@ -477,7 +475,9 @@ class DefaultExpressionFactory extends ExpressionFactory {
       chainDot([context.resolvePrefix(type), type.element?.name]),
     );
     final arguments = [
-      argument(nullable ? basicExpression.nullChecked : basicExpression),
+      argument(nullable
+          ? nonNullSource(context, basicExpression)
+          : basicExpression),
     ];
     final instance = constructor != null
         ? reference.newInstanceNamed(constructor, arguments)
