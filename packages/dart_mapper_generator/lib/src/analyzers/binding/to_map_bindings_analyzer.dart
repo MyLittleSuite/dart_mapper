@@ -38,6 +38,7 @@ import 'package:dart_mapper_generator/src/exceptions/ambiguous_source_field_erro
 import 'package:dart_mapper_generator/src/exceptions/incompatible_map_value_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/invalid_map_source_parameter_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/invalid_mapping_combination_error.dart';
+import 'package:dart_mapper_generator/src/exceptions/no_matching_mapping_method_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/unreadable_map_source_property_error.dart';
 import 'package:dart_mapper_generator/src/extensions/class_element.dart';
 import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
@@ -709,19 +710,40 @@ class _ToMapBuilder {
   /// The converter picked by `qualifiedBy`, looked up on the item type of
   /// collections like declared converters are. Null values are guarded by the
   /// expression factory, so the argument is looked up as a non-null value.
-  MappingMethod _qualified(String key, Field source, DartType type) =>
-      MethodSignatureLookup(session.context).find(
-        target: key,
-        arguments: [
-          SourceArgument(
-            type: _leafOf(type),
-            description: source.instance == null
-                ? source.name
-                : '${source.instance!.name}.${source.name}',
-          ),
-        ],
-        qualifiedBy: config.qualifiedBy[key],
-      );
+  MappingMethod _qualified(String key, Field source, DartType type) {
+    MappingMethod find(DartType argument) =>
+        MethodSignatureLookup(session.context).find(
+          target: key,
+          arguments: [
+            SourceArgument(
+              type: argument,
+              description: source.instance == null
+                  ? source.name
+                  : '${source.instance!.name}.${source.name}',
+            ),
+          ],
+          qualifiedBy: config.qualifiedBy[key],
+        );
+
+    // The method can take a whole immutable collection.
+    DartType? current = _typeSystem.promoteToNonNull(type);
+    while (current != null && (current.isIterable || current.isMap)) {
+      if (current.isFicCollection) {
+        try {
+          return find(current);
+        } on NoMatchingMappingMethodError {
+          // It converts the items.
+        }
+      }
+      final generics = current.asGenerics;
+      final item = current.isIterable
+          ? generics?.firstOrNull
+          : generics?.elementAtOrNull(1);
+      current = item == null ? null : _typeSystem.promoteToNonNull(item);
+    }
+
+    return find(_leafOf(type));
+  }
 
   Binding _bind(String key, Field source, List<(String, bool)>? chain) {
     final callable = config.callables[key];
@@ -817,11 +839,12 @@ class _ToMapBuilder {
   bool _isWholeMatch(MappingMethod method, DartType type) {
     final parameter = method.firstParameterType;
     return parameter != null &&
-        parameter.same(
-          type,
-          aliases: session.context.importAliases,
-          useNullability: false,
-        );
+        (parameter.same(
+              type,
+              aliases: session.context.importAliases,
+              useNullability: false,
+            ) ||
+            (type.isFicCollection && method.convertsWhole(type)));
   }
 
   /// The type stored in the map once [type] is converted using [extra].

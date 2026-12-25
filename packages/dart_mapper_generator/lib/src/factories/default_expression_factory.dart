@@ -88,7 +88,11 @@ class DefaultExpressionFactory extends ExpressionFactory {
   /// Whether the extra mapping method converts the whole collection of the
   /// source instead of its items.
   bool _convertsWhole(ExpressionContext context) =>
-      context.extraMappingMethod?.convertsFrom(context.field.type) == true;
+      context.extraMappingMethod?.convertsWhole(
+        context.field.type,
+        target: context.counterpartField.type,
+      ) ==
+      true;
 
   /// The call of the method converting the whole collection.
   Expression _convertWhole(ExpressionContext context, Expression source) {

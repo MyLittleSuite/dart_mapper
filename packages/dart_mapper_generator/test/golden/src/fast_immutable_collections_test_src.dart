@@ -1516,6 +1516,93 @@ abstract class FicEnumKeysTypedMapMapper {
   FicLevels fromMap(Map<String, Map<FicLevel, int>> map);
 }
 
+/// `qualifiedBy` picks a method converting the whole collection, whose types
+/// can be wider than the ones of the field.
+@ShouldGenerate(
+  r'''class FicQualifiedMapperImpl extends FicQualifiedMapper {
+  FicQualifiedMapperImpl();
+
+  @override
+  Map<String, dynamic> toMap(FicSettings settings) {
+    return {
+      'limits': encodeLimits(settings.limits),
+      'order': settings.order != null ? join(settings.order!) : null,
+      'groups': settings.groups.map((item) => join(item)).toList(),
+    };
+  }
+
+  @override
+  FicSettings fromMap(Map<String, dynamic> map) {
+    return FicSettings(
+      limits: decodeLimits(map['limits'] as String),
+      order: map['order'] != null ? split(map['order'] as String) : null,
+      groups: (map['groups'] as Iterable)
+          .map<IList<int>>((e) => split(e as String))
+          .toList(),
+    );
+  }
+
+  @override
+  FicLabels labels(FicCounts counts) {
+    return FicLabels(counts: toLabels(counts.counts));
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicQualifiedMapper {
+  @Mapping(target: 'limits', qualifiedBy: 'encodeLimits')
+  @Mapping(target: 'order', qualifiedBy: 'join')
+  @Mapping(target: 'groups', qualifiedBy: 'join')
+  Map<String, dynamic> toMap(FicSettings settings);
+
+  @Mapping(target: 'limits', qualifiedBy: 'decodeLimits')
+  @Mapping(target: 'order', qualifiedBy: 'split')
+  @Mapping(target: 'groups', qualifiedBy: 'split')
+  FicSettings fromMap(Map<String, dynamic> map);
+
+  @Mapping(target: 'counts', qualifiedBy: 'toLabels')
+  FicLabels labels(FicCounts counts);
+
+  String encodeLimits(IMap<String, int> limits) => '';
+
+  IMap<String, int> decodeLimits(String limits) => const IMapConst({});
+
+  String join(Iterable<int> values) => '';
+
+  IList<int> split(String values) => const IListConst([]);
+
+  List<String> toLabels(Iterable<int> values) => const [];
+}
+
+class FicNote {
+  final String notes;
+
+  const FicNote({required this.notes});
+}
+
+/// The default of a `String` is its text, `'null'` included.
+@ShouldGenerate(
+  r'''class FicNullTextDefaultMapperImpl extends FicNullTextDefaultMapper {
+  FicNullTextDefaultMapperImpl();
+
+  @override
+  FicNote note(FicNullableIntsDto dto) {
+    return FicNote(
+      notes: (dto.notes != null ? join(dto.notes!) : null) ?? 'null',
+    );
+  }
+}''',
+  contains: true,
+)
+@Mapper()
+abstract class FicNullTextDefaultMapper {
+  @Mapping(target: 'notes', defaultValue: 'null')
+  FicNote note(FicNullableIntsDto dto);
+
+  String join(IList<int> values) => '';
+}
+
 class FicUnlockedScores {
   final Map<String, int> scores;
 

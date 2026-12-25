@@ -291,7 +291,9 @@ class ToMapExpressionFactory extends ExpressionFactory {
   bool _isWholeMatch(MappingMethod method, DartType type) {
     final parameter = method.firstParameterType;
 
-    return parameter != null && _same(parameter, type);
+    return parameter != null &&
+        (_same(parameter, type) ||
+            (type.isFicCollection && method.convertsWhole(type)));
   }
 
   bool _same(DartType a, DartType b) => a.displayString == b.displayString;

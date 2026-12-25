@@ -61,7 +61,7 @@ class BuiltExpressionFactory extends ExpressionFactory {
       final convertsWhole = !targetType.isMap &&
           !targetType.isIterable &&
           context.field.type.isFicCollection &&
-          context.extraMappingMethod?.convertsFrom(context.field.type) == true;
+          context.extraMappingMethod?.convertsWhole(context.field.type) == true;
 
       if (convertsWhole && !targetType.isBuiltValue) {
         return defaultFactory.create(context);

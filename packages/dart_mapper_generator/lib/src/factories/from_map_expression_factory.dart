@@ -261,7 +261,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         _sameBase(staticType, type);
     // A method can return the whole collection instead of its elements.
     final whole =
-        extra != null && type.isFicCollection && extra.convertsTo(type);
+        extra != null && type.isFicCollection && extra.returnsWhole(type);
     final asLeaf = shared || whole;
 
     if (!asLeaf && type.isIterable) {

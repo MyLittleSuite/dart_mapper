@@ -56,6 +56,41 @@ extension MappingMethodExtension on MappingMethod {
   bool convertsTo(DartType type) =>
       returnType?.same(type, useNullability: false) == true;
 
+  /// Whether this method takes the whole collection [source] instead of its
+  /// items. The parameter of a method named by `qualifiedBy` can be a
+  /// supertype of the collection, such as `Iterable<int>` or `Object`.
+  bool convertsWhole(DartType source, {DartType? target}) {
+    if (convertsFrom(source)) return true;
+
+    final parameter = firstParameterType;
+    if (parameter == null || !_isAssignable(source, parameter)) return false;
+    if (target != null && convertsTo(target)) return true;
+
+    final generics = source.asGenerics;
+    final item = source.isMap || source.isFicIMapOfSets
+        ? generics?.elementAtOrNull(1)
+        : generics?.firstOrNull;
+
+    return item == null || !convertsFrom(item);
+  }
+
+  /// Whether this method returns the whole collection [target] instead of its
+  /// items. The return type of a method named by `qualifiedBy` can be a
+  /// subtype of the collection.
+  bool returnsWhole(DartType target) {
+    final type = returnType;
+
+    return type != null && (convertsTo(target) || _isAssignable(type, target));
+  }
+
+  static bool _isAssignable(DartType from, DartType to) {
+    final library = from.element?.library ?? to.element?.library;
+    final system = library?.typeSystem;
+
+    return system != null &&
+        system.isAssignableTo(system.promoteToNonNull(from), to);
+  }
+
   /// Whether this method returns the builder of a built_value class instead
   /// of the class itself, as the generated private methods do.
   bool get returnsBuilder => switch (this) {

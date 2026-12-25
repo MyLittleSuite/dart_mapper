@@ -295,7 +295,7 @@ Nested values are converted recursively in both directions:
 | `Map<K, X>` of classes | `Map<K, Map<String, dynamic>>`, keys preserved |
 | `List` / `Set` / `Map` of primitives | passed through on write, rebuilt as typed copies on read (`List<String>.from(map['tags'] as Iterable)`) |
 | `BuiltList`, `BuiltSet`, `BuiltMap` | plain `List` / `Set` / `Map` on write, rebuilt on read |
-| `IList`, `ISet`, `IMap` ([fast_immutable_collections](/guides/fast-immutable-collections#mapping-to-and-from-maps)) | plain `List` / `Set` / `Map` on write (`playlist.plays.unlock`), rebuilt on read (`.toIList()`, `.toISet()`, `.toIMap()`) |
+| `IList`, `ISet`, `IMap` ([fast_immutable_collections](/guides/fast-immutable-collections#mapping-to-and-from-maps)) | plain `List` / `Set` / `Map` on write (`playlist.plays.unlock`), rebuilt on read (`.toIList()`, `.toISet()`, `.toIMap()`), unless a [converter](/guides/fast-immutable-collections#conversions) takes or returns the whole collection |
 
 The conversion method is looked up in this order:
 
@@ -441,7 +441,7 @@ Precedence:
 
 1. A converter declared in the mapper wins over one from `uses`.
 2. A converter takes precedence over pass-through and over enum-by-name (a declared `String roleLabel(Role role)` replaces `dto.role.name`).
-3. Plain primitive types (`int`, `String`, `bool`, `double`, `num`) never use a converter, in either direction. A `List<DateTime>` or `Map<String, DateTime>` field uses the converter of its item or value type; the collection itself is never converted as a whole.
+3. Plain primitive types (`int`, `String`, `bool`, `double`, `num`) never use a converter, in either direction. A `List<DateTime>` or `Map<String, DateTime>` field uses the converter of its item or value type; the collection itself is never converted as a whole. The collections of fast_immutable_collections are the exception: a method converting the whole collection (`String encode(IMap<String, int> plays)`) wins over the one of its items.
 4. Only concrete (hand-written) methods act as converters, in both directions: abstract methods are generated mappings. An abstract method can still serve as the mapping of a nested class (`Map<String, dynamic> toMap(Address a)` or `Address fromMap(Map<String, dynamic> map)`).
 
 The same rules apply to class → Map and Map → class: for instance, a mapper declaring both `int toMillis(DateTime d)` and `DateTime fromMillis(int ms)` writes `'at': toMillis(dto.at)` and reads `at: fromMillis(map['at'] as int)`, while an `int count` field is just `'count': dto.count` and `map['count'] as int`.
@@ -661,7 +661,7 @@ See the [Subclass Mapping guide](/guides/subclass-mapping#map--class-hierarchy-d
 | Limitation | Tracking |
 |------------|----------|
 | Target dot notation building a Built Value class | not planned |
-| Collection-level mapping methods | [#120](https://github.com/MyLittleSuite/dart_mapper/issues/120) |
+| Collection-level mapping methods, except for the collections of fast_immutable_collections | [#120](https://github.com/MyLittleSuite/dart_mapper/issues/120) |
 | Global key naming strategy | not planned |
 | Map → Map methods | use `callable` |
 

@@ -37,6 +37,7 @@ import 'package:dart_mapper_generator/src/exceptions/ambiguous_source_field_erro
 import 'package:dart_mapper_generator/src/exceptions/from_map_target_not_instantiable_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/incompatible_map_value_type_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/invalid_nested_target_error.dart';
+import 'package:dart_mapper_generator/src/exceptions/no_matching_mapping_method_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/target_field_requires_non_optional_source_field_error.dart';
 import 'package:dart_mapper_generator/src/exceptions/unknown_target_class_error.dart';
 import 'package:dart_mapper_generator/src/extensions/class_element.dart';
@@ -455,35 +456,43 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     String qualifiedBy,
     DartType type,
   ) {
-    final DartType argumentType;
-    final bool untyped;
-    if (source is MapEntryField) {
-      final valueType = source.valueType;
-      untyped = valueType == null;
-      argumentType = valueType == null
-          ? run.dynamicType
-          : run.typeSystem.promoteToNonNull(_leaf(valueType));
-    } else {
-      untyped = false;
-      argumentType = run.typeSystem.promoteToNonNull(_leaf(source.type));
+    final valueType =
+        source is MapEntryField ? source.valueType : source.type;
+
+    MappingMethod find(DartType? value, DartType targetType) =>
+        MethodSignatureLookup(run.context).find(
+          target: target.name,
+          arguments: [
+            SourceArgument(
+              type: value == null
+                  ? run.dynamicType
+                  : run.typeSystem.promoteToNonNull(value),
+              description: source is MapEntryField
+                  ? "${source.instance!.name}['${source.keys.join("']['")}']"
+                  : source.name,
+              untyped: value == null,
+            ),
+          ],
+          targetType: targetType is DynamicType ? null : targetType,
+          qualifiedBy: qualifiedBy,
+        );
+
+    // The method can return a whole immutable collection.
+    DartType? value = valueType;
+    DartType? current = type;
+    while (current != null && (current.isIterable || current.isMap)) {
+      if (current.isFicCollection) {
+        try {
+          return find(value, current);
+        } on NoMatchingMappingMethodError {
+          // It converts the items.
+        }
+      }
+      current = _elementOf(current);
+      value = value == null ? null : _elementOf(value) ?? value;
     }
 
-    final leaf = _leaf(type);
-
-    return MethodSignatureLookup(run.context).find(
-      target: target.name,
-      arguments: [
-        SourceArgument(
-          type: argumentType,
-          description: source is MapEntryField
-              ? "${source.instance!.name}['${source.keys.join("']['")}']"
-              : source.name,
-          untyped: untyped,
-        ),
-      ],
-      targetType: leaf is DynamicType ? null : leaf,
-      qualifiedBy: qualifiedBy,
-    );
+    return find(valueType == null ? null : _leaf(valueType), _leaf(type));
   }
 
   // --- Source resolution -----------------------------------------------------
@@ -804,7 +813,8 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
     // Collections of the same kind (iterable to iterable, map to map) are
     // compatible when their keys and their elements (or map values) are,
     // unless a method converts the whole collection.
-    final convertsWhole = extra != null && extra.convertsTo(t);
+    final convertsWhole = extra != null &&
+        (extra.convertsTo(t) || (t.isFicCollection && extra.returnsWhole(t)));
     final valueElement = _elementOf(v);
     final targetElement = _elementOf(t);
     if (!convertsWhole && valueElement != null && targetElement != null) {

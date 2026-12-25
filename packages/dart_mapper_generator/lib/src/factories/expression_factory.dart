@@ -74,8 +74,10 @@ class ExpressionContext with AliasesMixin {
   });
 
   /// Whether a `defaultValue` replaces a null source: a literal `null` is the
-  /// same as no default.
-  bool get hasDefault => defaultValue != null && defaultValue != 'null';
+  /// same as no default, unless it is the text of a `String`.
+  bool get hasDefault =>
+      defaultValue != null &&
+      (defaultValue != 'null' || counterpartField.type.isDartCoreString);
 
   /// Whether the members of the source are accessed with `?.`. A null-aware
   /// link of the [accessChain] already short-circuits the ones after it.
