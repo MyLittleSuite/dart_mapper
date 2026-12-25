@@ -844,7 +844,8 @@ class _ToMapBuilder {
               aliases: session.context.importAliases,
               useNullability: false,
             ) ||
-            (type.isFicCollection && method.convertsWhole(type)));
+            (type.isFicCollection && method.convertsWhole(type)) ||
+            method.convertsItem(type));
   }
 
   /// The type stored in the map once [type] is converted using [extra].
@@ -872,7 +873,9 @@ class _ToMapBuilder {
           result = session.typeProvider.listType(wireItem);
         } else if (plain.isBuiltList || plain.isFicIList) {
           result = session.typeProvider.listType(item);
-        } else if (plain.isBuiltSet || plain.isFicISet) {
+        } else if (plain.isBuiltSet ||
+            plain.isFicISet ||
+            (extra != null && plain.isFicListSet)) {
           result = session.typeProvider.setType(item);
         } else {
           result = plain;
@@ -886,7 +889,10 @@ class _ToMapBuilder {
         final wireKey = generics[0].isEnum ? session.stringType : generics[0];
         final wireValue = _wire(generics[1], extra);
         final changed = wireKey != generics[0] || wireValue != generics[1];
-        result = changed || plain.isBuiltMap || plain.isFicIMap
+        result = changed ||
+                plain.isBuiltMap ||
+                plain.isFicIMap ||
+                (extra != null && plain.isFicListMap)
             ? session.typeProvider.mapType(wireKey, wireValue)
             : plain;
       }

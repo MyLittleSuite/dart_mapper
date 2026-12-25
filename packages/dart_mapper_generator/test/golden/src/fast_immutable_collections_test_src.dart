@@ -1737,6 +1737,61 @@ abstract class FicEnumValuesTypedMapMapper {
   FicLevelNames fromMap(Map<String, Map<String, FicLevel>> map);
 }
 
+class FicRawTexts {
+  final IList<String> names;
+  final ISet<String>? tags;
+  final IMap<String, String> labels;
+  final ListSet<String> queue;
+  final ListMap<String, int> scores;
+  final Set<String> keys;
+
+  const FicRawTexts({
+    required this.names,
+    required this.tags,
+    required this.labels,
+    required this.queue,
+    required this.scores,
+    required this.keys,
+  });
+}
+
+/// The method picked by `qualifiedBy` converts the items even when it returns
+/// their own type, or takes a supertype of it.
+@ShouldGenerate(
+  r'''class FicNormalizedItemsMapperImpl extends FicNormalizedItemsMapper {
+  FicNormalizedItemsMapperImpl();
+
+  @override
+  Map<String, dynamic> toMap(FicRawTexts texts) {
+    return {
+      'names': texts.names.map((item) => normalize(item)).toList(),
+      'tags': texts.tags?.map((item) => normalize(item)).toSet(),
+      'labels': texts.labels.unlock.map(
+        (key, value) => MapEntry(key, normalize(value)),
+      ),
+      'queue': texts.queue.map((item) => normalize(item)).toSet(),
+      'scores': texts.scores.map((key, value) => MapEntry(key, round(value))),
+      'keys': texts.keys.map((item) => normalize(item)).toSet(),
+    };
+  }
+}
+''',
+)
+@Mapper()
+abstract class FicNormalizedItemsMapper {
+  @Mapping(target: 'names', qualifiedBy: 'normalize')
+  @Mapping(target: 'tags', qualifiedBy: 'normalize')
+  @Mapping(target: 'labels', qualifiedBy: 'normalize')
+  @Mapping(target: 'queue', qualifiedBy: 'normalize')
+  @Mapping(target: 'scores', qualifiedBy: 'round')
+  @Mapping(target: 'keys', qualifiedBy: 'normalize')
+  Map<String, dynamic> toMap(FicRawTexts texts);
+
+  String normalize(String value) => value.trim();
+
+  int round(num value) => value.round();
+}
+
 class FicUnlockedScores {
   final Map<String, int> scores;
 

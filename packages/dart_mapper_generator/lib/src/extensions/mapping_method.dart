@@ -74,6 +74,16 @@ extension MappingMethodExtension on MappingMethod {
     return item == null || !convertsFrom(item);
   }
 
+  /// Whether this method takes the item [type], which is not a collection. The
+  /// parameter of a method named by `qualifiedBy` can be a supertype of it.
+  bool convertsItem(DartType type) {
+    if (type.isIterable || type.isMap || type.isFicCollection) return false;
+
+    final parameter = firstParameterType;
+
+    return parameter != null && _isAssignable(type, parameter);
+  }
+
   /// Whether this method returns the whole collection [target] instead of its
   /// items. The return type of a method named by `qualifiedBy` can be a
   /// subtype of the collection.
