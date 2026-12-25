@@ -1686,10 +1686,15 @@ abstract class FicBuiltAnything
     implements Built<FicBuiltAnything, FicBuiltAnythingBuilder> {
   Object get notes;
 
-  FicBuiltAnything._();
+  factory FicBuiltAnything([void Function(FicBuiltAnythingBuilder)? updates]) =>
+      throw UnimplementedError();
+}
 
-  factory FicBuiltAnything([void Function(FicBuiltAnythingBuilder) updates]) =
-      _$FicBuiltAnything;
+abstract class FicBuiltAnythingBuilder
+    implements Builder<FicBuiltAnything, FicBuiltAnythingBuilder> {
+  Object? notes;
+
+  factory FicBuiltAnythingBuilder() => throw UnimplementedError();
 }
 
 /// A collection is assigned as it is to a target which is not a collection.
