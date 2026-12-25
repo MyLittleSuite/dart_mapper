@@ -1218,3 +1218,35 @@ abstract class FicBuiltFallbackMapper {
   @Mapping(target: 'notes', forceNonNull: true)
   FicBuiltNotes forced(FicNullableNotesDto dto);
 }
+
+class FicNullablePlaysDto {
+  final IMap<String, int>? plays;
+
+  const FicNullablePlaysDto(this.plays);
+}
+
+abstract class FicBuiltPlays
+    implements Built<FicBuiltPlays, FicBuiltPlaysBuilder> {
+  BuiltMap<String, int>? get plays;
+
+  factory FicBuiltPlays([void Function(FicBuiltPlaysBuilder)? updates]) =>
+      throw UnimplementedError();
+}
+
+abstract class FicBuiltPlaysBuilder
+    implements Builder<FicBuiltPlays, FicBuiltPlaysBuilder> {
+  MapBuilder<String, int>? plays;
+
+  factory FicBuiltPlaysBuilder() => throw UnimplementedError();
+}
+
+/// A literal `null` default is the same as no default.
+@ShouldGenerate(
+  r'''..plays = dto.plays != null ? MapBuilder(dto.plays?.unlockView) : null,''',
+  contains: true,
+)
+@Mapper()
+abstract class FicNullDefaultMapper {
+  @Mapping(target: 'plays', defaultValue: 'null')
+  FicBuiltPlays convert(FicNullablePlaysDto dto);
+}

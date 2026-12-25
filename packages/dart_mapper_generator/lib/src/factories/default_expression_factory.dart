@@ -51,7 +51,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
           ? _createMap(context, field, source)
           : _createIterable(context, source);
 
-      return context.defaultValue != null
+      return context.hasDefault
           ? converted.parenthesized.ifNullThen(defaultExpression(context))
           : converted;
     }

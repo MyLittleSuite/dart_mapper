@@ -126,11 +126,11 @@ class BuiltExpressionFactory extends ExpressionFactory {
     Expression? empty,
   }) {
     final converted = defaultFactory.create(context);
-    if (context.defaultValue != null || !context.nullableSource) {
+    if (context.hasDefault || !context.nullableSource) {
       return refer(builder).call([converted]);
     }
 
-    return super.basic(context).isNotNull.conditional(
+    return super.basic(context, applyDefault: false).isNotNull.conditional(
           refer(builder).call([
             empty != null ? converted.ifNullThen(empty) : converted,
           ]),
