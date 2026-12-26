@@ -25,13 +25,13 @@
  *
  */
 
-// Golden test source for a type hidden by the prefixed import of its library.
+// Golden test source for types hidden by the imports of their libraries.
 
 import 'package:dart_mapper/dart_mapper.dart';
 import 'package:source_gen_test/annotations.dart';
 
 import 'missing_import_inner.dart' as inner show MiInA;
-import 'missing_import_models.dart';
+import 'missing_import_models.dart' show MiBuiltNumbers, MiOutA, MiOutB;
 
 @ShouldThrow(
   "The code generated for 'MiAliasMapper' uses types that are not visible from "
@@ -44,4 +44,35 @@ abstract class MiAliasMapper {
   MiOutB to(MiOutA a);
 
   int read(inner.MiInA a) => a.v;
+}
+
+/// Not the builder of [MiBuiltNumbers], which the generated code does not use.
+class MiBuiltNumbersBuilder {
+  final int count;
+
+  const MiBuiltNumbersBuilder(this.count);
+}
+
+@ShouldGenerate(
+  r'''
+class MiUnusedBuilderMapperImpl extends MiUnusedBuilderMapper {
+  MiUnusedBuilderMapperImpl();
+
+  @override
+  Map<String, dynamic> numbersToMap(MiBuiltNumbers numbers) {
+    return {'values': numbers.values.toList()};
+  }
+
+  @override
+  Map<String, dynamic> builderToMap(MiBuiltNumbersBuilder builder) {
+    return {'count': builder.count};
+  }
+}
+''',
+)
+@Mapper()
+abstract class MiUnusedBuilderMapper {
+  Map<String, dynamic> numbersToMap(MiBuiltNumbers numbers);
+
+  Map<String, dynamic> builderToMap(MiBuiltNumbersBuilder builder);
 }

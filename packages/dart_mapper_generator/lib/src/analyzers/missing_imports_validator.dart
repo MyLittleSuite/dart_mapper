@@ -65,13 +65,18 @@ class MissingImportsValidator {
     final fields = {
       for (final method in methods) ..._bindingElements(method.bindings),
     };
+    // Unlike the types of the signatures, a builder is not always needed.
+    final builders = {...signatures, ...fields}
+        .map(_builderOf)
+        .whereType<InterfaceElement>()
+        .toSet();
 
-    final missing = {...signatures, ...fields}.where((element) {
+    final missing = {...signatures, ...fields, ...builders}.where((element) {
       final visible =
           lookupGeneratedName(mapperClass.library, element, importAliases);
 
       // The same name, in the code, can be the one of the visible type when
-      // [element] is only the type of a field: that is not an error.
+      // [element] is only the type of a field or a builder: that is not an error.
       return visible != element &&
           (visible == null || signatures.contains(element));
     }).toList();
@@ -82,14 +87,16 @@ class MissingImportsValidator {
     // The type of a field is not always named by the code. In an expression,
     // the members of the mapper and the parameters are not types, whatever
     // their name is.
-    final visitor = _TypeNamesVisitor(notTypes: {
+    final visitor = _TypeNamesVisitor(members: {
       for (final type in [mapperClass.thisType, ...mapperClass.allSupertypes])
         for (final method in type.methods) method.name,
       for (final field in mapper.instanceFields) field.name,
-      for (final method in methods) ...[
-        method.name,
-        for (final parameter in method.parameters) parameter.field.name,
-      ],
+      for (final method in methods) method.name,
+    }, parameters: {
+      for (final method in methods)
+        method.name: {
+          for (final parameter in method.parameters) parameter.field.name,
+        },
     });
     parseString(content: code, throwIfDiagnostics: false).unit.accept(visitor);
 
@@ -113,41 +120,52 @@ class MissingImportsValidator {
         ],
       );
 
-  /// The declarations of [type], of its builder and of its type arguments.
+  /// The declarations of [type] and of its type arguments.
   Iterable<InterfaceElement> _elements(DartType type) sync* {
     if (type is InterfaceType) {
       yield type.element;
       yield* type.typeArguments.expand(_elements);
-
-      final builder = _builderName(type);
-      final builderElement =
-          builder == null ? null : type.element.library.getClass(builder);
-      if (builderElement != null) {
-        yield builderElement;
-      }
     }
   }
 
-  /// The builder that the generated code creates for a [type] of built_value
-  /// or built_collection, declared in the same library.
-  String? _builderName(DartType type) => type.isBuiltList
-      ? 'ListBuilder'
-      : type.isBuiltSet
-          ? 'SetBuilder'
-          : type.isBuiltMap
-              ? 'MapBuilder'
-              : type.isBuiltValue
-                  ? '${type.element?.name}Builder'
-                  : null;
+  /// The builder that the generated code can create for an [element] of
+  /// built_value or built_collection, declared in the same library.
+  InterfaceElement? _builderOf(InterfaceElement element) {
+    final type = element.thisType;
+    final name = type.isBuiltList
+        ? 'ListBuilder'
+        : type.isBuiltSet
+            ? 'SetBuilder'
+            : type.isBuiltMap
+                ? 'MapBuilder'
+                : type.isBuiltValue
+                    ? '${element.name}Builder'
+                    : null;
+
+    return name == null ? null : element.library.getClass(name);
+  }
 }
 
 /// Collects the names which can refer to a type, with their import prefix:
 /// `Foo` is `(null, 'Foo')`, `models.Foo` is `('models', 'Foo')`.
 class _TypeNamesVisitor extends RecursiveAstVisitor<void> {
-  final Set<String?> notTypes;
+  /// The names of the members of the mapper.
+  final Set<String?> members;
+
+  /// The names of the parameters of each method.
+  final Map<String, Set<String>> parameters;
   final names = <(String?, String)>{};
 
-  _TypeNamesVisitor({required this.notTypes});
+  Set<String> _scope = const {};
+
+  _TypeNamesVisitor({required this.members, required this.parameters});
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) {
+    _scope = parameters[node.name.lexeme] ?? const {};
+    super.visitMethodDeclaration(node);
+    _scope = const {};
+  }
 
   @override
   void visitNamedType(NamedType node) {
@@ -165,7 +183,8 @@ class _TypeNamesVisitor extends RecursiveAstVisitor<void> {
       names.add((node.token.previous!.previous?.lexeme, node.name));
     } else if (previous != TokenType.QUESTION_PERIOD &&
         !isArgumentLabel &&
-        !notTypes.contains(node.name)) {
+        !members.contains(node.name) &&
+        !_scope.contains(node.name)) {
       names.add((null, node.name));
     }
   }

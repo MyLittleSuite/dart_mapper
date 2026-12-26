@@ -120,3 +120,19 @@ abstract class MiSameNamesMapper {
 abstract class MiBuilderMapper {
   MiBuiltNumbers to(MiNumbers numbers);
 }
+
+// A parameter hides a type in its own method only.
+@ShouldThrow(
+  "The code generated for 'MiParameterScopeMapper' uses types that are not "
+  "visible from the file of the mapper 'missing_import_test_src.dart': "
+  "'MiRole'.\n"
+  "Fix: Add to 'missing_import_test_src.dart' (and do not hide the types):\n"
+  "import 'missing_import_inner.dart';",
+)
+@Mapper(uses: {MiInnerMapper})
+abstract class MiParameterScopeMapper {
+  // ignore: non_constant_identifier_names
+  MiOutB to(MiOutA MiRole);
+
+  MiAccount fromMap(Map<String, dynamic> map);
+}
