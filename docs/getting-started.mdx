@@ -73,6 +73,16 @@ final address = mapper.toAddress(AddressDto('123 Main St', 'Springfield'));
 final dto = mapper.toDto(address);
 ```
 
+### Import the types of nested objects
+
+The generated code is a `part` of the mapper file, so it only sees what that file imports. When it names a type declared elsewhere, such as the class of a nested object, import its library in the mapper file, even if only the models use it. Otherwise the build fails and lists the imports to add:
+
+```
+The code generated for 'OrderMapper' uses types that are not visible from the file of the mapper 'order_mapper.dart': 'Address', 'AddressDto'.
+Fix: Add to 'order_mapper.dart' (and do not hide the types):
+import 'address.dart';
+```
+
 ## Field Renaming
 
 When source and target field names differ, use `@Mapping`:
