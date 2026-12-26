@@ -84,3 +84,17 @@ abstract class MiBuiltNumbers
 
 abstract class MiBuiltNumbersBuilder
     implements Builder<MiBuiltNumbers, MiBuiltNumbersBuilder> {}
+
+class MiInnerValue {
+  final MiInB i;
+  final int value;
+  final int total;
+  final int last;
+
+  const MiInnerValue({
+    required this.i,
+    required this.value,
+    required this.total,
+    required this.last,
+  });
+}

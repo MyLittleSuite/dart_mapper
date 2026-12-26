@@ -31,7 +31,8 @@ import 'package:dart_mapper/dart_mapper.dart';
 import 'package:source_gen_test/annotations.dart';
 
 import 'missing_import_inner.dart' as inner show MiInA;
-import 'missing_import_models.dart' show MiBuiltNumbers, MiOutA, MiOutB;
+import 'missing_import_models.dart'
+    show MiBuiltNumbers, MiNumbers, MiOutA, MiOutB;
 
 @ShouldThrow(
   "The code generated for 'MiAliasMapper' uses types that are not visible from "
@@ -75,4 +76,20 @@ abstract class MiUnusedBuilderMapper {
   Map<String, dynamic> numbersToMap(MiBuiltNumbers numbers);
 
   Map<String, dynamic> builderToMap(MiBuiltNumbersBuilder builder);
+}
+
+/// Not the builder of a `BuiltList`, which the generated code creates.
+class ListBuilder {}
+
+@ShouldThrow(
+  "The code generated for 'MiShadowedBuilderMapper' uses types that are not "
+  "visible from the file of the mapper 'missing_import_alias_test_src.dart': "
+  "'ListBuilder'.\n"
+  "Fix: Add to 'missing_import_alias_test_src.dart' (and do not hide the types):\n"
+  "the import of the library of 'package:built_collection' "
+  "exporting 'ListBuilder'",
+)
+@Mapper()
+abstract class MiShadowedBuilderMapper {
+  MiBuiltNumbers to(MiNumbers numbers);
 }

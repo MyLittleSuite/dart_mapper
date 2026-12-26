@@ -71,41 +71,51 @@ class MissingImportsValidator {
         .whereType<InterfaceElement>()
         .toSet();
 
+    // Builders whose name is the one of another visible type.
+    final shadowedBuilders = <InterfaceElement>{};
     final missing = {...signatures, ...fields, ...builders}.where((element) {
       final visible =
           lookupGeneratedName(mapperClass.library, element, importAliases);
+      if (visible != null &&
+          visible != element &&
+          builders.contains(element) &&
+          !signatures.contains(visible) &&
+          !fields.contains(visible)) {
+        shadowedBuilders.add(element);
+      }
 
       // The same name, in the code, can be the one of the visible type when
-      // [element] is only the type of a field or a builder: that is not an error.
+      // [element] is only the type of a field or a builder: that is not an
+      // error, unless the code creates a builder.
       return visible != element &&
-          (visible == null || signatures.contains(element));
+          (visible == null ||
+              signatures.contains(element) ||
+              shadowedBuilders.contains(element));
     }).toList();
     if (missing.isEmpty) {
       return;
     }
 
-    // The type of a field is not always named by the code. In an expression,
-    // the members of the mapper and the parameters are not types, whatever
-    // their name is.
+    // The type of a field is not always named by the code. The members of the
+    // mapper are not types, whatever their name is.
     final visitor = _TypeNamesVisitor(members: {
       for (final type in [mapperClass.thisType, ...mapperClass.allSupertypes])
         for (final method in type.methods) method.name,
       for (final field in mapper.instanceFields) field.name,
       for (final method in methods) method.name,
-    }, parameters: {
-      for (final method in methods)
-        method.name: {
-          for (final parameter in method.parameters) parameter.field.name,
-        },
     });
     parseString(content: code, throwIfDiagnostics: false).unit.accept(visitor);
 
     final named = {
       for (final element in missing)
         element: importAliases[element.library.firstFragment.source.uri],
-    }..removeWhere(
-        (element, prefix) => !visitor.names.contains((prefix, element.name)),
-      );
+    }..removeWhere((element, prefix) {
+        final isShadowedBuilder = shadowedBuilders.contains(element) &&
+            !signatures.contains(element);
+        final names = isShadowedBuilder ? visitor.invoked : visitor.names;
+
+        return !names.contains((prefix, element.name));
+      });
     if (named.isNotEmpty) {
       throw MissingImportError(mapperClass: mapperClass, types: named);
     }
@@ -147,25 +157,58 @@ class MissingImportsValidator {
 }
 
 /// Collects the names which can refer to a type, with their import prefix:
-/// `Foo` is `(null, 'Foo')`, `models.Foo` is `('models', 'Foo')`.
+/// `Foo` is `(null, 'Foo')`, `models.Foo` is `('models', 'Foo')`. The names of
+/// parameters and local variables are skipped where they are in scope.
 class _TypeNamesVisitor extends RecursiveAstVisitor<void> {
   /// The names of the members of the mapper.
   final Set<String?> members;
-
-  /// The names of the parameters of each method.
-  final Map<String, Set<String>> parameters;
   final names = <(String?, String)>{};
+
+  /// The [names] which are called, as constructors are.
+  final invoked = <(String?, String)>{};
 
   Set<String> _scope = const {};
 
-  _TypeNamesVisitor({required this.members, required this.parameters});
+  _TypeNamesVisitor({required this.members});
 
   @override
-  void visitMethodDeclaration(MethodDeclaration node) {
-    _scope = parameters[node.name.lexeme] ?? const {};
-    super.visitMethodDeclaration(node);
-    _scope = const {};
-  }
+  void visitMethodDeclaration(MethodDeclaration node) => _visitScope(
+        _parameterNames(node.parameters),
+        () => super.visitMethodDeclaration(node),
+      );
+
+  @override
+  void visitFunctionExpression(FunctionExpression node) => _visitScope(
+        _parameterNames(node.parameters),
+        () => super.visitFunctionExpression(node),
+      );
+
+  @override
+  void visitBlock(Block node) => _visitScope(
+        node.statements.expand(
+          (statement) => switch (statement) {
+            VariableDeclarationStatement(:final variables) =>
+              _variableNames(variables),
+            FunctionDeclarationStatement(:final functionDeclaration) => [
+                functionDeclaration.name.lexeme,
+              ],
+            _ => const [],
+          },
+        ),
+        () => super.visitBlock(node),
+      );
+
+  @override
+  void visitForElement(ForElement node) => _visitScope(
+        _loopNames(node.forLoopParts),
+        () => super.visitForElement(node),
+      );
+
+  @override
+  void visitForStatement(ForStatement node) => _visitScope(
+        _loopNames(node.forLoopParts),
+        () => super.visitForStatement(node),
+      );
 
   @override
   void visitNamedType(NamedType node) {
@@ -180,12 +223,44 @@ class _TypeNamesVisitor extends RecursiveAstVisitor<void> {
         (previous == TokenType.OPEN_PAREN || previous == TokenType.COMMA);
 
     if (previous == TokenType.PERIOD) {
-      names.add((node.token.previous!.previous?.lexeme, node.name));
+      _add(node, node.token.previous!.previous?.lexeme);
     } else if (previous != TokenType.QUESTION_PERIOD &&
         !isArgumentLabel &&
         !members.contains(node.name) &&
         !_scope.contains(node.name)) {
-      names.add((null, node.name));
+      _add(node, null);
     }
   }
+
+  void _add(SimpleIdentifier node, String? prefix) {
+    names.add((prefix, node.name));
+
+    final parent = node.parent;
+    if (parent is MethodInvocation && parent.methodName == node) {
+      invoked.add((prefix, node.name));
+    }
+  }
+
+  void _visitScope(Iterable<String> declared, void Function() visit) {
+    final outer = _scope;
+    _scope = {...outer, ...declared};
+    visit();
+    _scope = outer;
+  }
+
+  Iterable<String> _parameterNames(FormalParameterList? list) => [
+        for (final parameter in list?.parameters ?? const <FormalParameter>[])
+          if (parameter.name != null) parameter.name!.lexeme,
+      ];
+
+  Iterable<String> _variableNames(VariableDeclarationList list) =>
+      list.variables.map((variable) => variable.name.lexeme);
+
+  Iterable<String> _loopNames(ForLoopParts parts) => switch (parts) {
+        ForEachPartsWithDeclaration(:final loopVariable) => [
+            loopVariable.name.lexeme,
+          ],
+        ForPartsWithDeclarations(:final variables) => _variableNames(variables),
+        _ => const [],
+      };
 }

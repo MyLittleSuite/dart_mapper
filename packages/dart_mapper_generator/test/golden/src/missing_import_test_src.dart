@@ -136,3 +136,58 @@ abstract class MiParameterScopeMapper {
 
   MiAccount fromMap(Map<String, dynamic> map);
 }
+
+// In an expression, parameters and local variables are not types.
+@ShouldGenerate(
+  r'''
+class MiLocalNamesMapperImpl extends MiLocalNamesMapper {
+  MiLocalNamesMapperImpl({required this.miInnerMapper});
+
+  final MiInnerMapper miInnerMapper;
+
+  @override
+  MiInnerValue to(MiOutA a) {
+    return MiInnerValue(
+      i: miInnerMapper.convert(a.i),
+      value: ((MiInA) => MiInA.v)(a.i),
+      total: () {
+        final MiInA = a.i;
+        return MiInA.v;
+      }(),
+      last: [
+        for (final MiInA in [a.i]) MiInA.v,
+      ].last,
+    );
+  }
+}
+''',
+)
+@Mapper(uses: {MiInnerMapper})
+abstract class MiLocalNamesMapper {
+  @Mapping(target: 'value', expression: '((MiInA) => MiInA.v)(a.i)')
+  @Mapping(
+    target: 'total',
+    expression: '() { final MiInA = a.i; return MiInA.v; }()',
+  )
+  @Mapping(
+    target: 'last',
+    expression: '[for (final MiInA in [a.i]) MiInA.v].last',
+  )
+  MiInnerValue to(MiOutA a);
+}
+
+// A parameter hides a type in its own closure only.
+@ShouldThrow(
+  "The code generated for 'MiClosureScopeMapper' uses types that are not "
+  "visible from the file of the mapper 'missing_import_test_src.dart': "
+  "'MiInA'.\n"
+  "Fix: Add to 'missing_import_test_src.dart' (and do not hide the types):\n"
+  "import 'missing_import_inner.dart';",
+)
+@Mapper(uses: {MiInnerMapper})
+abstract class MiClosureScopeMapper {
+  @Mapping(target: 'value', expression: '((MiInA) => MiInA.v)(a.i)')
+  @Mapping(target: 'total', expression: 'MiInA(1).v')
+  @Mapping(target: 'last', expression: '0')
+  MiInnerValue to(MiOutA a);
+}
