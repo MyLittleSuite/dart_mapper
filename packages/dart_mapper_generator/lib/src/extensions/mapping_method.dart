@@ -64,7 +64,9 @@ extension MappingMethodExtension on MappingMethod {
 
     final parameter = firstParameterType;
     if (parameter == null || !_isAssignable(source, parameter)) return false;
-    if (target != null && convertsTo(target)) return true;
+    // A broad parameter such as Object also accepts the outer collection
+    // of a nested item. Its result must fit the whole target in that case.
+    if (target != null) return returnsWhole(target);
 
     final generics = source.asGenerics;
     final item = source.isMap || source.isFicIMapOfSets

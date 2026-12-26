@@ -115,3 +115,23 @@ abstract class Field {
     );
   }
 }
+
+/// The pair converted by one collection mapping. An `IMapOfSets<K, V>`
+/// exposes V directly, whereas its `Map<K, Set<V>>` counterpart exposes `Set<V>`.
+(Field, Field)? collectionItems(Field source, Field target) {
+  Field? value(MapField map, MapField other) {
+    final field = map.value;
+    return other.type.isFicIMapOfSets &&
+            !map.type.isFicIMapOfSets &&
+            field is IterableField
+        ? field.item
+        : field;
+  }
+
+  final (from, to) = switch ((source, target)) {
+    (IterableField a, IterableField b) => (a.item, b.item),
+    (MapField a, MapField b) => (value(a, b), value(b, a)),
+    _ => (null, null),
+  };
+  return from == null || to == null ? null : (from, to);
+}

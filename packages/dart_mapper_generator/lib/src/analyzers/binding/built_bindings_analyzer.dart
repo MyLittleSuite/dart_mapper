@@ -76,6 +76,7 @@ class BuiltBindingsAnalyzer extends Analyzer<List<Binding>> {
     final defaultValueMap = context.defaultValueMap;
     final conditionExpressionMap = context.conditionExpressionMap;
     final constantMap = context.constantMap;
+    final expressionMap = context.expressionMap;
     final qualifiedByMap = context.qualifiedByMap;
     final lookup = MethodSignatureLookup(context);
 
@@ -403,36 +404,29 @@ class BuiltBindingsAnalyzer extends Analyzer<List<Binding>> {
       boundTargets.add(targetName);
     }
 
-    // --- Step 2: Process constant-only mappings (no source reference) ---
-    for (final entry in constantMap.entries) {
-      final targetName = entry.key;
-      final constantValue = entry.value;
-
+    // Constants and expressions supply the target value without a source.
+    final targetSubstituted = method.returnType.substitutedGetterTypes;
+    for (final targetName in [...constantMap.keys, ...expressionMap.keys]) {
       if (boundTargets.contains(targetName)) continue;
 
       final targetGetter = targetClass.getFieldOrGetter(targetName);
       if (targetGetter == null) continue;
 
+      final type = targetSubstituted?[targetName] ?? targetGetter.type;
       final targetField = Field.from(
         name: targetName,
-        type: targetGetter.type,
+        type: type,
         required: targetGetter.isRequired,
-        nullable: targetGetter.type.isNullable,
-      );
-      final placeholderSource = Field.from(
-        name: targetName,
-        type: targetGetter.type,
-        required: false,
-        nullable: true,
+        nullable: type.isNullable,
       );
 
       bindings.add(
         Binding(
-          source: placeholderSource,
+          source: targetField,
           target: targetField,
-          ignored: false,
-          forceNonNull: false,
-          constant: constantValue,
+          constant: constantMap[targetName],
+          expression: expressionMap[targetName],
+          conditionExpression: conditionExpressionMap[targetName],
         ),
       );
       boundTargets.add(targetName);
@@ -496,7 +490,6 @@ class BuiltBindingsAnalyzer extends Analyzer<List<Binding>> {
     }
 
     // --- Step 3: Auto-resolve fields from target getters ---
-    final targetSubstituted = method.returnType.substitutedGetterTypes;
     for (final sourceMethodParam in method.formalParameters) {
       final sourceClass = sourceMethodParam.type.element?.classElementOrNull;
       final sourceSubstituted = sourceMethodParam.type.substitutedGetterTypes;

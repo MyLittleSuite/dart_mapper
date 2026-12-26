@@ -9,44 +9,32 @@ description: Map List, Set, Iterable, Map, Built Collection, and Fast Immutable 
 
 ## Primitive Collections
 
-Collections of primitive types (`int`, `String`, `bool`, etc.) are passed through directly:
+In class-to-class mappings, a converter declared on the mapper or in `uses` applies to each matching element or map value. For example, these methods convert `List<DateTime>` to `List<String>` and back, and also work for the values of `Map<String, DateTime>` and `Map<String, String>`.
 
 ```dart
-class Source {
-  final List<int> integers;
-  final Set<String> labels;
-  final Map<String, int> metadata;
-  final Iterable<int> counts;
-  Source({required this.integers, required this.labels, required this.metadata, required this.counts});
-}
-
-class Target {
-  final List<int> integers;
-  final Set<String> labels;
-  final Map<String, int> metadata;
-  final Iterable<int> counts;
-  Target({required this.integers, required this.labels, required this.metadata, required this.counts});
-}
-
 @Mapper()
-abstract class DataMapper {
-  Target toTarget(Source source);
+abstract class EventMapper {
+  EventDto toDto(Event event);
+  Event fromDto(EventDto dto);
+
+  String encode(DateTime value) => value.toIso8601String();
+  DateTime decode(String value) => DateTime.parse(value);
 }
 ```
 
-Generated:
+For a field named `dates`, the generated mapper calls `event.dates.map((item) => encode(item)).toList(growable: true)`. A matching converter also runs when the element type stays the same, such as `String trim(String value)`.
 
-```dart
-@override
-Target toTarget(Source source) {
-  return Target(
-    integers: source.integers,
-    labels: source.labels,
-    metadata: source.metadata,
-    counts: source.counts,
-  );
-}
-```
+## Nested Collections
+
+The generator checks for a converter for the entire field first. It repeats that check for each nested collection before converting its elements. For example, a method from `List<int>` to `List<String>` handles each row of a `List<List<int>>`, even when the mapper also declares a converter from `int` to `String`.
+
+| Source field | Target field | Conversion |
+|--------------|--------------|------------|
+| `List<List<A>>` | `List<List<B>>` | Map each `A` to a `B` inside its row |
+| `Map<String, List<int>>` | `Map<String, Set<int>>` | Keep each key and convert its list to a set |
+| `List<List<int>>` | `IList<IList<int>>` | Create immutable lists at both levels |
+
+An [expression](/guides/expressions) supplies the final field value directly. For example, `@Mapping(target: 'codes', expression: 'const [7]')` assigns the list without converting its elements.
 
 ## Object Element Conversion
 

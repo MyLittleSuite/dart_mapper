@@ -40,6 +40,9 @@ enum FieldOrigin {
 class ExpressionContext with AliasesMixin {
   final Field field;
   final FieldOrigin origin;
+
+  /// Only a direct property of a built_value target takes a builder.
+  final bool isCollectionItem;
   final Field counterpartField;
   final MappingMethod currentMethod;
   final bool ignored;
@@ -61,6 +64,7 @@ class ExpressionContext with AliasesMixin {
   const ExpressionContext({
     required this.field,
     required this.origin,
+    this.isCollectionItem = false,
     required this.counterpartField,
     required this.currentMethod,
     this.ignored = false,

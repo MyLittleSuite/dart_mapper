@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Fix: class → class mappings convert nested collection elements and map values recursively, including built collections and fast_immutable_collections. A method converting a whole collection takes precedence at each level (#148)
+- Fix: class → class mappings call declared element and map value converters even when either type is primitive. This also applies to same-type converters such as `String trim(String value)`, which were previously skipped (#151)
+- Fix: `expression` is honored on Built Value targets in class → class mappings, including properties without a matching source field (#156)
+- Fix: `expression` on a collection supplies the final value without remapping its elements or making the result nullable (#157)
+
 - Feature: support for the collections of [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections): `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet` and `ListMap` fields are mapped to and from `dart:core` and built collections, in standard, Freezed and Built Value classes, and in class ↔ `Map` mappings, where an `IMapOfSets` is not converted (it is written as it is and read with a cast). Immutable collections of the same type are shared instead of being copied, unless a method converts them or their items (#93)
 - Feature: a hand-written method converting a whole map (`IMap<K, B> convert(Map<K, A> map)`) is called as it is, as for iterables
 - Feature: a hand-written method converting a whole collection to or from a type which is not a collection (`String encode(IMap<String, int> map)`) is called on the whole collection: for every collection in class → class mappings, for the ones of fast_immutable_collections in class ↔ `Map` mappings

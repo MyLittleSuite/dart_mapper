@@ -91,6 +91,16 @@ CombinedOutput toOutput(UserInfo user, CompanyInfo company) {
 }
 ```
 
+## Collections and Built Value Targets
+
+In class-to-class mappings the expression supplies the final value, even when the source has no matching property. Collection elements bypass automatic conversion. For a Built Value target, return the declared property type. The generator calls `toBuilder()` when assigning a built collection or a nested Built Value object to its builder setter.
+
+```dart
+@Mapping(target: 'total', expression: 'order.quantity * 100')
+@Mapping(target: 'codes', expression: 'BuiltList<int>([7])')
+OrderDto toDto(Order order);
+```
+
 ## Mutual Exclusion Rules
 
 `expression:` cannot be combined with these parameters — the generator produces a build error if you attempt it:
