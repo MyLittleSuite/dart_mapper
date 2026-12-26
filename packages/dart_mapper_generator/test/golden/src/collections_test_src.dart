@@ -161,3 +161,24 @@ abstract class TagMapper {
   @Mapping(target: 'numbers', expression: 'const [7]')
   CollTarget convert(CollSource source);
 }
+
+@ShouldGenerate('dates: event.dates.map((item) => encode(item))',
+    contains: true)
+@ShouldGenerate('MapEntry(key, encode(value))', contains: true)
+@Mapper()
+abstract class NullableDateMapper {
+  EventDto toDto(Event event);
+
+  String named({DateTime? value}) => '';
+  String? unsafe(DateTime? value) => value?.toIso8601String();
+  String encode(DateTime? value) => value?.toIso8601String() ?? '';
+}
+
+@ShouldGenerate('map((item) => exact(item))', contains: true)
+@Mapper()
+abstract class ExactDateMapper {
+  EventDto toDto(Event event);
+
+  String fallback(DateTime? value) => value?.toIso8601String() ?? '';
+  String exact(DateTime value) => value.toIso8601String();
+}

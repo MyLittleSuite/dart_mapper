@@ -143,22 +143,35 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
       if (method != null) return method;
 
       if (isItem) {
-        // A non-null converter can supply a nullable item. Null items
-        // bypass it, unless its parameter accepts null.
-        if (!target.nullable) return null;
-        final system = context.mapperClass.library.typeSystem;
+        final library = context.mapperClass.library;
+        final system = library.typeSystem;
         final result = system.promoteToNonNull(target.type);
-        final acceptsSource = context.findUsage(
-          result,
-          [source.type],
+
+        // Prefer a converter taking the exact source type, even if its
+        // non-null result will be used for a nullable target.
+        if (target.nullable) {
+          final acceptsSource = context.findUsage(
+            result,
+            [source.type],
+            internally: internally,
+          );
+          if (acceptsSource != null) return acceptsSource;
+        }
+
+        // T can be passed to T?. The reverse needs a null guard, which is
+        // only valid for a nullable target. Keep type arguments unchanged.
+        if (source.nullable && !target.nullable) return null;
+        final parameter = source.nullable
+            ? system.promoteToNonNull(source.type)
+            : system.leastUpperBound(
+                source.type, library.typeProvider.nullType);
+        final acceptsTarget = context.findUsage(
+          target.type,
+          [parameter],
           internally: internally,
         );
-        if (acceptsSource != null || !source.nullable) return acceptsSource;
-
-        final parameter = system.promoteToNonNull(source.type);
-        return context.findUsage(target.type, [parameter],
-                internally: internally) ??
-            context.findUsage(result, [parameter], internally: internally);
+        if (acceptsTarget != null || !target.nullable) return acceptsTarget;
+        return context.findUsage(result, [parameter], internally: internally);
       }
 
       // Preserve the field-based lookup for a direct mapping.

@@ -57,7 +57,8 @@ abstract class ExpressionWithSourceMapper {
 )
 @Mapper()
 abstract class ExpressionWithDefaultValueMapper {
-  @Mapping(target: 'result', expression: 'source.field', defaultValue: 'fallback')
+  @Mapping(
+      target: 'result', expression: 'source.field', defaultValue: 'fallback')
   MixedOutput method(MixedInput source);
 }
 
@@ -69,5 +70,15 @@ abstract class ExpressionWithDefaultValueMapper {
 @Mapper()
 abstract class ExpressionWithConstantMapper {
   @Mapping(target: 'result', expression: 'source.field', constant: 'x')
+  MixedOutput method(MixedInput source);
+}
+
+@ShouldThrow(
+  "Invalid @Mapping combination for target 'result': expression cannot be combined with ignore.\n"
+  "Remove expression to skip the field or remove ignore to assign the expression.",
+)
+@Mapper()
+abstract class ExpressionWithIgnoreMapper {
+  @Mapping(target: 'result', expression: 'source.field', ignore: true)
   MixedOutput method(MixedInput source);
 }

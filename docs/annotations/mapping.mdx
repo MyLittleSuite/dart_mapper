@@ -36,7 +36,7 @@ const Mapping({
 | `qualifiedBy` | `String?` | `null` | Selects the mapper method that converts the source(s), as `'methodName'` or `'MapperClass.methodName'`. The signature is still checked. Cannot combine with `callable`, `expression`, `constant`, or `ignore`. |
 | `defaultValue` | `String?` | `null` | A Dart expression string used as the value when the source field is `null`. Examples: `"'unknown'"`, `"0"`, `"false"`. |
 | `constant` | `String?` | `null` | A constant Dart expression emitted as the target field value regardless of the source. Examples: `"'v1'"`, `"42"`. |
-| `expression` | `String?` | `null` | A raw Dart expression emitted verbatim. Access source parameters by their declared names. Cannot combine with `source`, `defaultValue`, `constant`, or `callable`. |
+| `expression` | `String?` | `null` | A raw Dart expression emitted verbatim. Access source parameters by their declared names. Cannot combine with `source`, `defaultValue`, `constant`, `callable`, `qualifiedBy`, or `ignore: true`. |
 | `conditionExpression` | `String?` | `null` | A boolean Dart expression. When `true`, the field maps normally. When `false`, falls back to `defaultValue` (or `null` if nullable). Cannot combine with `constant` or `callable`. |
 
 ## Field Renaming
@@ -167,6 +167,7 @@ These combinations are **not allowed** and produce a build-time error:
 | `constant` + `defaultValue` | Constant is always set — default is unreachable |
 | `constant` + `callable` | Both compute the value — ambiguous |
 | `defaultValue` + `callable` | Both compute the value — ambiguous |
+| `expression` + `ignore: true` | An ignored field cannot receive an expression value |
 | `expression` + `source` | Expression renders the source access verbatim |
 | `expression` + `constant` | Expression renders a value verbatim |
 | `expression` + `defaultValue` | Expression renders a value verbatim |

@@ -412,7 +412,11 @@ class BuiltBindingsAnalyzer extends Analyzer<List<Binding>> {
       final targetGetter = targetClass.getFieldOrGetter(targetName);
       if (targetGetter == null) continue;
 
-      final type = targetSubstituted?[targetName] ?? targetGetter.type;
+      // Constants follow the declared getter type: a constant for T is
+      // already Dart code, even when T is instantiated as String.
+      final type = constantMap.containsKey(targetName)
+          ? targetGetter.type
+          : targetSubstituted?[targetName] ?? targetGetter.type;
       final targetField = Field.from(
         name: targetName,
         type: type,

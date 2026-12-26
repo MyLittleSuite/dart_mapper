@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Breaking (build error only): combining `ignore: true` and `expression` on the same target now fails generation, including when the settings appear on separate annotations. Remove `expression` to skip the field or remove `ignore` to assign it.
 - Fix: class → class mappings convert nested collection elements and map values recursively, including built collections and fast_immutable_collections. A method converting a whole collection takes precedence at each level (#148)
 - Fix: class → class mappings call declared element and map value converters even when either type is primitive. This also applies to same-type converters such as `String trim(String value)`, which were previously skipped (#151)
 - Fix: `expression` is honored on Built Value targets in class → class mappings, including properties without a matching source field (#156)

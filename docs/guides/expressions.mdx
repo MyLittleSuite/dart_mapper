@@ -107,6 +107,7 @@ OrderDto toDto(Order order);
 
 | Forbidden Combination | Reason |
 |-----------------------|--------|
+| `expression` + `ignore: true` | An ignored field cannot receive an expression value |
 | `expression` + `source` | Expression already defines the source access |
 | `expression` + `constant` | Both provide the target value |
 | `expression` + `defaultValue` | Both provide the target value |

@@ -31,11 +31,12 @@ class InvalidMappingCombinationError extends InvalidGenerationSourceError {
     required String target,
     required String conflictDescription,
     required Element element,
+    String guidance =
+        "The following combinations are not allowed: constant+source, constant+defaultValue, "
+            "constant+callable, defaultValue+callable.\n"
+            "Fix: Use only one of: source, defaultValue, constant, or callable per target field.",
   }) : super(
-          "Invalid @Mapping combination for target '$target': $conflictDescription.\n"
-          "The following combinations are not allowed: constant+source, constant+defaultValue, "
-          "constant+callable, defaultValue+callable.\n"
-          "Fix: Use only one of: source, defaultValue, constant, or callable per target field.",
+          "Invalid @Mapping combination for target '$target': $conflictDescription.\n$guidance",
           element: element,
         );
 }

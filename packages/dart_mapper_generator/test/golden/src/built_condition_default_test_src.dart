@@ -112,3 +112,41 @@ abstract class BcConditionMapper {
   )
   BcTarget to(BcSource s);
 }
+
+abstract class BcBox<T> implements Built<BcBox<T>, BcBoxBuilder<T>> {
+  T get value;
+
+  factory BcBox([void Function(BcBoxBuilder<T>)? updates]) =>
+      throw UnimplementedError();
+}
+
+abstract class BcBoxBuilder<T> implements Builder<BcBox<T>, BcBoxBuilder<T>> {}
+
+const bcLabel = 'named';
+
+@ShouldGenerate("..value = 'x'", contains: true)
+@ShouldGenerate('..value = bcLabel', contains: true)
+@ShouldGenerate('..value = (BuiltList<int>(s.list)).toBuilder()',
+    contains: true)
+@Mapper()
+abstract class BcGenericMapper {
+  @Mapping(target: 'value', constant: "'x'")
+  BcBox<String> quoted(BcSource s);
+
+  @Mapping(target: 'value', constant: 'bcLabel')
+  BcBox<String> named(BcSource s);
+
+  @Mapping(target: 'value', expression: 'BuiltList<int>(s.list)')
+  BcBox<BuiltList<int>> computed(BcSource s);
+}
+
+@ShouldThrow(
+  "Invalid @Mapping combination for target 'optional': expression cannot be combined with ignore.\n"
+  "Remove expression to skip the field or remove ignore to assign the expression.",
+)
+@Mapper()
+abstract class BcIgnoredExpressionMapper {
+  @Mapping(target: 'optional', expression: 'BuiltList<int>(s.optional)')
+  @Mapping(target: 'optional', ignore: true)
+  BcTarget convert(BcSource s);
+}
