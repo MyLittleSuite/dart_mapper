@@ -625,12 +625,14 @@ abstract class FmUserMapper {
     return FmSession(
       id: map['id'] as String,
       description: map['description'] as String?,
-      votes: (map['votes'] as Map? ?? const {}).map<String, FmCard>(
-        (key, value) => MapEntry(
-          key as String,
-          _mapMapToFmCard(Map<String, dynamic>.from(value as Map)),
-        ),
-      ),
+      votes: map['votes'] != null
+          ? (map['votes'] as Map).map<String, FmCard>(
+              (key, value) => MapEntry(
+                key as String,
+                _mapMapToFmCard(Map<String, dynamic>.from(value as Map)),
+              ),
+            )
+          : const {},
       createdAt: map['created_at'] as int,
     );
   }

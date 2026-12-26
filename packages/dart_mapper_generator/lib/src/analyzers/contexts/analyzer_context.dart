@@ -37,6 +37,8 @@ class AnalyzerContext with AliasesMixin {
   final Set<MapperUsage> internalMapperUsages;
   @override
   final Map<Uri, String> importAliases;
+  @override
+  LibraryElement get library => mapperClass.library;
 
   const AnalyzerContext({
     required this.mapperAnnotation,

@@ -23,6 +23,7 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+import 'package:analyzer/dart/element/element.dart';
 import 'package:code_builder/code_builder.dart' hide Field;
 import 'package:dart_mapper/dart_mapper.dart';
 import 'package:dart_mapper_generator/src/mixins/aliases_mixin.dart';
@@ -35,11 +36,14 @@ class ProcessorContext with AliasesMixin {
   final MapperClass mapperClass;
   @override
   final Map<Uri, String> importAliases;
+  @override
+  final LibraryElement? library;
 
   const ProcessorContext({
     required this.mapperAnnotation,
     required this.mapperClass,
     required this.importAliases,
+    this.library,
   });
 
   Iterable<MappingMethod> get mappingMethods => mapperClass.mappingMethods;
@@ -55,6 +59,7 @@ class ProcessorMethodContext extends ProcessorContext {
     required super.mapperAnnotation,
     required super.mapperClass,
     required super.importAliases,
+    super.library,
     required this.currentMethod,
   });
 }

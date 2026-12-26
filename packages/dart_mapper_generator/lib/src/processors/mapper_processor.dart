@@ -60,6 +60,7 @@ class MapperProcessor extends ComponentProcessor<Class> {
                   mapperClass: mapperClass,
                   currentMethod: method,
                   importAliases: context.importAliases,
+                  library: context.library,
                 )),
               ),
         ),

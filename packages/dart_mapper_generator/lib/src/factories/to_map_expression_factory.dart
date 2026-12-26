@@ -160,7 +160,8 @@ class ToMapExpressionFactory extends ExpressionFactory {
       );
     }
 
-    final itemName = depth == 0 ? 'item' : 'item$depth';
+    final itemName =
+        context.closureParameter(depth == 0 ? 'item' : 'item$depth');
     final (converted, _) = _convert(
       context,
       refer(itemName),
@@ -227,8 +228,8 @@ class ToMapExpressionFactory extends ExpressionFactory {
     }
 
     final suffix = depth == 0 ? '' : '$depth';
-    final keyName = 'key$suffix';
-    final valueName = 'value$suffix';
+    final keyName = context.closureParameter('key$suffix');
+    final valueName = context.closureParameter('value$suffix');
 
     final keyExpression = keyChanged && sourceGenerics[0].isEnum
         ? (sourceGenerics[0].isNullable

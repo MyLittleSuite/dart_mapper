@@ -182,15 +182,17 @@ This matters for Firebase Realtime Database, which does not store empty collecti
 Generated (from the `RealtimeMapper` in the example project):
 
 ```dart
-votes: (map['votes'] as Map? ?? const {}).map<String, CardDTO>((
-  key,
-  value,
-) =>
-    MapEntry(
-      key as String,
-      _mapMapToCardDTO(Map<String, dynamic>.from(value as Map)),
-    )),
+votes: map['votes'] != null
+    ? (map['votes'] as Map).map<String, CardDTO>(
+        (key, value) => MapEntry(
+          key as String,
+          _mapMapToCardDTO(Map<String, dynamic>.from(value as Map)),
+        ),
+      )
+    : const {},
 ```
+
+The default is a value of the target type, not of the map: write `const [Role.admin]` for a `List<Role>` and `BuiltMap()` for a `BuiltMap`. Its items are not converted.
 
 Other defaults generate:
 
@@ -294,7 +296,7 @@ Nested values are converted recursively in both directions:
 | `List<X>`, `Set<X>`, `Iterable<X>` of classes | list of maps |
 | `Map<K, X>` of classes | `Map<K, Map<String, dynamic>>`, keys preserved |
 | `List` / `Set` / `Map` of primitives | passed through on write, rebuilt as typed copies on read (`List<String>.from(map['tags'] as Iterable)`) |
-| `BuiltList`, `BuiltSet`, `BuiltMap` | plain `List` / `Set` / `Map` on write, rebuilt on read |
+| `BuiltList`, `BuiltSet`, `BuiltMap` | plain `List` / `Set` / `Map` on write, rebuilt on read. A `BuiltMap` read from a map which already holds it (`Map<String, BuiltMap<String, int>>`) is shared |
 | `IList`, `ISet`, `IMap` ([fast_immutable_collections](/guides/fast-immutable-collections#mapping-to-and-from-maps)) | plain `List` / `Set` / `Map` on write (`playlist.plays.unlock`), rebuilt on read (`.toIList()`, `.toISet()`, `.toIMap()`), unless a [converter](/guides/fast-immutable-collections#conversions) takes or returns the whole collection |
 
 The conversion method is looked up in this order:
@@ -346,14 +348,14 @@ SessionDTO fromRealtimeSession(Map<dynamic, dynamic> map) {
     id: map['id'] as String,
     status: SessionStatus.values.byName(map['status'] as String),
     createdAt: dateTimeMillisConverter.fromMillis(map['createdAt'] as int),
-    votes: (map['votes'] as Map? ?? const {}).map<String, CardDTO>((
-      key,
-      value,
-    ) =>
-        MapEntry(
-          key as String,
-          _mapMapToCardDTO(Map<String, dynamic>.from(value as Map)),
-        )),
+    votes: map['votes'] != null
+        ? (map['votes'] as Map).map<String, CardDTO>(
+            (key, value) => MapEntry(
+              key as String,
+              _mapMapToCardDTO(Map<String, dynamic>.from(value as Map)),
+            ),
+          )
+        : const {},
     tags: List<String>.from(map['tags'] as Iterable? ?? const []),
   );
 }
@@ -441,7 +443,7 @@ Precedence:
 
 1. A converter declared in the mapper wins over one from `uses`.
 2. A converter takes precedence over pass-through and over enum-by-name (a declared `String roleLabel(Role role)` replaces `dto.role.name`).
-3. Plain primitive types (`int`, `String`, `bool`, `double`, `num`) never use a converter, in either direction. A `List<DateTime>` or `Map<String, DateTime>` field uses the converter of its item or value type; the collection itself is never converted as a whole. The collections of fast_immutable_collections are the exception: a method converting the whole collection (`String encode(IMap<String, int> plays)`) wins over the one of its items.
+3. Plain primitive types (`int`, `String`, `bool`, `double`, `num`) never use a converter, in either direction. A `List<DateTime>` or `Map<String, DateTime>` field uses the converter of its item or value type, on typed maps too (`String encode(DateTime date)` for a `Map<String, List<String>>`); the collection itself is never converted as a whole. The collections of fast_immutable_collections are the exception: a method converting the whole collection (`String encode(IMap<String, int> plays)`) wins over the one of its items.
 4. Only concrete (hand-written) methods act as converters, in both directions: abstract methods are generated mappings. An abstract method can still serve as the mapping of a nested class (`Map<String, dynamic> toMap(Address a)` or `Address fromMap(Map<String, dynamic> map)`).
 
 The same rules apply to class → Map and Map → class: for instance, a mapper declaring both `int toMillis(DateTime d)` and `DateTime fromMillis(int ms)` writes `'at': toMillis(dto.at)` and reads `at: fromMillis(map['at'] as int)`, while an `int count` field is just `'count': dto.count` and `map['count'] as int`.

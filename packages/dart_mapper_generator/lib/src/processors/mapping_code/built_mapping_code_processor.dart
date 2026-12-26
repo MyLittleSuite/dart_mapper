@@ -131,6 +131,7 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
             forceNonNull: binding.forceNonNull,
             expressionMappingMethod: binding.expressionMappingMethod,
             importAliases: context.importAliases,
+            library: context.library,
             extraMappingMethod: binding.extraMappingMethod,
             defaultValue: binding.defaultValue,
             constant: binding.constant,
@@ -174,7 +175,9 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
                     : null;
 
         if (collectionBuilder != null) {
-          falseExpr = refer(collectionBuilder).call([falseExpr]);
+          falseExpr = refer(
+            context.resolveSibling(targetType, collectionBuilder),
+          ).call([falseExpr]);
         } else if (targetType.isBuiltValue) {
           final constructor = targetType.element!.classElement.mainConstructor;
           falseExpr = refer(

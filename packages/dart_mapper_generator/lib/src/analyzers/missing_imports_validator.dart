@@ -108,7 +108,8 @@ class MissingImportsValidator {
 
     final named = {
       for (final element in missing)
-        element: importAliases[element.library.firstFragment.source.uri],
+        element:
+            visibleImportPrefix(mapperClass.library, element, importAliases),
     }..removeWhere((element, prefix) {
         final isShadowedBuilder = shadowedBuilders.contains(element) &&
             !signatures.contains(element);

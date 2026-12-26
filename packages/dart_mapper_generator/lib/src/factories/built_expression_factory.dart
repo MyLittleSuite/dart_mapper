@@ -142,9 +142,10 @@ class BuiltExpressionFactory extends ExpressionFactory {
     String builder, {
     required Expression empty,
   }) {
+    final name = context.resolveSibling(context.counterpartField.type, builder);
     final converted = defaultFactory.create(context);
     if (context.hasDefault) {
-      return refer(builder).call([converted]);
+      return refer(name).call([converted]);
     }
 
     final returnType = context.extraMappingMethod?.returnType;
@@ -159,7 +160,7 @@ class BuiltExpressionFactory extends ExpressionFactory {
     final value = nullableResult && context.nullableSource
         ? converted.parenthesized
         : converted;
-    final result = refer(builder).call([
+    final result = refer(name).call([
       nullableResult || nullableIterable ? value.ifNullThen(empty) : value,
     ]);
 

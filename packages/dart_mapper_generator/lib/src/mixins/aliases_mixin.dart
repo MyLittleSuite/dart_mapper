@@ -28,13 +28,37 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
+import 'package:dart_mapper_generator/src/misc/library_scope.dart';
 import 'package:dart_mapper_generator/src/misc/strings.dart';
 
 mixin AliasesMixin {
   Map<Uri, String>? get importAliases;
 
+  /// The library of the mapper, whose imports the generated code sees.
+  LibraryElement? get library;
+
   String? resolvePrefix(DartType type) =>
       importAliases?[type.element?.library?.firstFragment.source.uri];
+
+  /// The name of the class of [type], without type arguments, with its import
+  /// prefix.
+  String resolveClass(DartType type) =>
+      chainDot([_visiblePrefix(type.element), type.element?.name]);
+
+  /// The [name] of a class declared in the library of [type], such as the
+  /// builder of a built collection, with the import prefix of [type].
+  String resolveSibling(DartType type, String name) {
+    final sibling = type.element?.library?.getClass(name);
+
+    return chainDot([
+      sibling == null ? resolvePrefix(type) : _visiblePrefix(sibling),
+      name,
+    ]);
+  }
+
+  /// The prefix of the import that makes [element] visible to the mapper.
+  String? _visiblePrefix(Element? element) =>
+      visibleImportPrefix(library, element, importAliases);
 
   /// The name of [type] with its import prefix. The type arguments of a
   /// generic type are prefixed as well (`Box<models.Foo>`).
@@ -50,7 +74,7 @@ mixin AliasesMixin {
     }
 
     return chainDot([
-      importAliases?[type.element?.library?.firstFragment.source.uri],
+      _visiblePrefix(type.element),
       chain([
         _withoutNullability(type),
         if (withNullability) '?',
@@ -75,7 +99,7 @@ mixin AliasesMixin {
 
     return chain([
       chainDot([
-        importAliases?[type.element.library.firstFragment.source.uri],
+        _visiblePrefix(type.element),
         name,
       ]),
       if (arguments.isNotEmpty)
@@ -107,7 +131,7 @@ mixin AliasesMixin {
         constructor.baseElement == enclosing.unnamedConstructor?.baseElement;
 
     return chainDot([
-      importAliases?[constructor.library.firstFragment.source.uri],
+      _visiblePrefix(enclosing),
       isUnnamed ? enclosing.name : constructor.displayName,
     ]);
   }
