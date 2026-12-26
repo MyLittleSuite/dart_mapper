@@ -104,6 +104,12 @@ class Target {
 @Mapper()
 abstract class ListMapper {
   Target toTarget(Source source);
+
+  List<Target> toTargets(List<Source> sources);
+
+  Map<String, dynamic> toMap(CustomObjectTarget target);
+
+  List<Map<String, dynamic>> toMaps(List<CustomObjectTarget> targets);
 }
 
 class CollectionCoercionSource {

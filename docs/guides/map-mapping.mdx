@@ -658,12 +658,13 @@ Shape fromMap(Map<String, dynamic> map);
 
 See the [Subclass Mapping guide](/guides/subclass-mapping#map--class-hierarchy-discriminator) for the full walkthrough, enum discriminators, inverse inheritance and nested sealed fields.
 
+To map a list of objects to `List<Map<String, dynamic>>` or read a list of maps, declare a [collection mapping method](/guides/collections#collection-mapping-methods) alongside the method that converts a single object.
+
 ## Limitations
 
 | Limitation | Tracking |
 |------------|----------|
 | Target dot notation building a Built Value class | not planned |
-| Collection-level mapping methods, except for the collections of fast_immutable_collections | [#120](https://github.com/MyLittleSuite/dart_mapper/issues/120) |
 | Global key naming strategy | not planned |
 | Map → Map methods | use `callable` |
 

@@ -1,11 +1,50 @@
 ---
 title: "Collections"
-description: Map List, Set, Iterable, Map, Built Collection, and Fast Immutable Collections fields automatically.
+description: Declare collection mapping methods and map collection fields, including built and immutable collections.
 ---
 
 # Collections
 
 `dart_mapper` maps collection fields automatically. When element types need conversion (e.g., `CustomSource` → `CustomTarget`), the generator calls the appropriate mapper method for each element.
+
+## Collection Mapping Methods
+
+Declare an element method and a collection method on the same mapper. Put field renames, defaults, and other mapping rules on the element method.
+
+```dart
+@Mapper()
+abstract class UserMapper {
+  @Mapping(target: 'label', source: 'name')
+  UserDto toDto(User user);
+  List<UserDto> toDtos(List<User> users);
+
+  Map<String, dynamic> toMap(UserDto dto);
+  List<Map<String, dynamic>> toMaps(List<UserDto> users);
+
+  UserDto fromMap(Map<String, dynamic> map);
+  List<UserDto> fromMaps(List<Map<String, dynamic>> maps);
+}
+```
+
+The generated `toDtos` and `toMaps` methods reuse those rules for each element.
+
+```dart
+@override
+List<UserDto> toDtos(List<User> users) {
+  return users.map((item) => toDto(item)).toList(growable: true);
+}
+
+@override
+List<Map<String, dynamic>> toMaps(List<UserDto> users) {
+  return users.map((item) => toMap(item)).toList(growable: true);
+}
+```
+
+Use one required positional parameter on a non-generic method. The input and result can have different collection types, including `List`, `Set`, `Iterable`, `BuiltList`, `BuiltSet`, `IList`, `ISet`, and `ListSet`. A `Set` result removes duplicate values. A `Map` can be an element, as above. Direct `Map` to `Map` methods remain unsupported.
+
+- The generator looks for a matching element method in [`uses`](/guides/mapper-methods) first, then on the mapper itself. Both generated and hand-written element methods work.
+- If the element types are already compatible, you can omit the converter. For example, `List<int> asList(Set<int> values)` copies the values into a list. A missing required converter or multiple equally matching methods produce a build error.
+- A nullable input collection requires a nullable result. For `List<UserDto?>? toDtos(List<User?>? users)`, a null list stays null. A null element stays null when the converter takes a non-null `User`. A converter that accepts `User?` receives null elements directly.
 
 ## Primitive Collections
 

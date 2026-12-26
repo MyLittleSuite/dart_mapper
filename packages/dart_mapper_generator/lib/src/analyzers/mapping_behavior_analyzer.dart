@@ -49,6 +49,11 @@ class MappingBehaviorAnalyzer extends Analyzer<MappingBehavior> {
         ),
     };
 
+    if (targetType.isIterable &&
+        sourceParams?.any((p) => p.type.isIterable) == true) {
+      return MappingBehavior.collection;
+    }
+
     if (context is MethodAnalyzerContext && targetType.isDartCoreMap) {
       final parameters = context.method.formalParameters;
 

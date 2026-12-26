@@ -532,7 +532,9 @@ class DefaultExpressionFactory extends ExpressionFactory {
       context.resolveClass(type),
     );
     final arguments = [
-      argument(nullable && !context.isCollectionItem
+      argument(nullable &&
+              context.field.instance != null &&
+              !context.isCollectionItem
           ? nonNullSource(context, basicExpression)
           : basicExpression),
     ];
@@ -549,9 +551,10 @@ class DefaultExpressionFactory extends ExpressionFactory {
   ) {
     final sourceExpression = super.sourceOnly(context);
 
-    Expression buildDefaultExpr() => context.counterpartField.type.isDartCoreString
-        ? literalString(context.defaultValue!)
-        : CodeExpression(Code(context.defaultValue!));
+    Expression buildDefaultExpr() =>
+        context.counterpartField.type.isDartCoreString
+            ? literalString(context.defaultValue!)
+            : CodeExpression(Code(context.defaultValue!));
 
     if (context.field.nullable && !context.forceNonNull) {
       final submapperCall =
