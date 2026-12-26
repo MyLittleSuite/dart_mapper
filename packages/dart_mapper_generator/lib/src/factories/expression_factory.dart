@@ -27,6 +27,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:code_builder/code_builder.dart' hide Field;
 import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/extensions/expression.dart';
+import 'package:dart_mapper_generator/src/misc/expressions.dart';
 import 'package:dart_mapper_generator/src/mixins/aliases_mixin.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/mapping_method.dart';
@@ -106,6 +107,20 @@ class ExpressionContext with AliasesMixin {
   /// Whether the source can evaluate to `null`.
   bool get nullableSource =>
       !forceNonNull && (field.nullable || hasNullableChain);
+
+  /// The name of a parameter of the closures converting the items of a
+  /// collection: [name], unless it hides an import prefix or the method (or
+  /// the mapper `mapper.method` is called on) which converts the items.
+  String closureParameter(String name) {
+    final converter = extraMappingMethod?.name.split('.').first;
+
+    return unusedName(
+      [name],
+      (candidate) =>
+          candidate == converter ||
+          importAliases?.containsValue(candidate) == true,
+    );
+  }
 }
 
 abstract class ExpressionFactory {

@@ -28,9 +28,8 @@
 import 'package:analyzer/dart/element/element.dart';
 
 /// The prefix that the generated code, a part of [library], gives to the name
-/// of [element]: the one that [importAliases] has for its library, unless the
-/// import hides the name (`as models show Foo`) and another one, without a
-/// prefix, shows it.
+/// of [element]: the one that [importAliases] has for its library, unless
+/// another import, without a prefix, shows the name.
 String? visibleImportPrefix(
   LibraryElement? library,
   Element? element,
@@ -42,9 +41,7 @@ String? visibleImportPrefix(
     return prefix;
   }
 
-  final isHidden = _lookup(library, name, prefix) != element;
-
-  return isHidden && _lookup(library, name, null) == element ? null : prefix;
+  return _lookup(library, name, null) == element ? null : prefix;
 }
 
 /// The element that the name of [element] refers to in the generated code,

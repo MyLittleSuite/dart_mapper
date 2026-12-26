@@ -513,9 +513,10 @@ class FromMapExpressionFactory extends ExpressionFactory {
         [_container(raw, 'Iterable', folded, parenthesized: false)],
       );
     } else {
+      final item = context.closureParameter('e');
       final converted = _read(
         context,
-        refer('e'),
+        refer(item),
         element!,
         nullable: element.isNullable,
         extra: extra,
@@ -526,7 +527,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
         [
           Method(
             (b) => b
-              ..requiredParameters.add(Parameter((p) => p.name = 'e'))
+              ..requiredParameters.add(Parameter((p) => p.name = item))
               ..body = converted.code,
           ).closure,
         ],
@@ -623,16 +624,18 @@ class FromMapExpressionFactory extends ExpressionFactory {
         ],
       );
     } else {
+      final keyParameter = context.closureParameter('key');
+      final valueParameter = context.closureParameter('value');
       final keyExpression = convertsKey
-          ? _read(context, refer('key'), key, nullable: key.isNullable)
+          ? _read(context, refer(keyParameter), key, nullable: key.isNullable)
           : key == null || key is DynamicType
-              ? refer('key')
-              : refer('key').castTo(keyName);
+              ? refer(keyParameter)
+              : refer(keyParameter).castTo(keyName);
       final valueExpression = value == null
-          ? refer('value')
+          ? refer(valueParameter)
           : _read(
               context,
-              refer('value'),
+              refer(valueParameter),
               value,
               nullable: value.isNullable,
               extra: extra,
@@ -647,8 +650,8 @@ class FromMapExpressionFactory extends ExpressionFactory {
           Method(
             (b) => b
               ..requiredParameters.addAll([
-                Parameter((p) => p.name = 'key'),
-                Parameter((p) => p.name = 'value'),
+                Parameter((p) => p.name = keyParameter),
+                Parameter((p) => p.name = valueParameter),
               ])
               ..body = refer('MapEntry')
                   .newInstance([keyExpression, valueExpression]).code,

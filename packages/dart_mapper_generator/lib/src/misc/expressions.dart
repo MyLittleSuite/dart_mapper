@@ -67,20 +67,41 @@ Expression returnSwitch(
       b.statements.add(Code('}'));
     }));
 
-/// The closure updating a builder. Its parameter is `b`, unless one of the
-/// [reserved] names, which the [expressions] can refer to, is.
-Expression builderClosure(
-  List<(String, Expression)> expressions, {
-  Set<String> reserved = const {},
-}) {
-  final name = ['b', 'builder']
-          .where((candidate) => !reserved.contains(candidate))
-          .firstOrNull ??
-      Iterable.generate(reserved.length + 1, (index) => 'b$index')
-          .firstWhere((candidate) => !reserved.contains(candidate));
-  Expression closure = CodeExpression(Code('($name) => $name'));
+/// The closure updating a builder. Its parameter is `b`, unless the
+/// [expressions] refer to something else with that name: an import prefix, a
+/// parameter of the method, a member of the mapper.
+Expression builderClosure(List<(String, Expression)> expressions) {
+  final code = [
+    for (final (_, expression) in expressions)
+      expression.accept(DartEmitter()).toString(),
+  ].join('\n');
+  final parameter = unusedName(
+    ['b', 'builder'],
+    // Members are not hidden: `source.b` is skipped, the spread `...b` is not.
+    (name) => RegExp('(?:^|[^\\w.]|\\.\\.\\.)$name\\b').hasMatch(code),
+  );
+
+  Expression closure = CodeExpression(Code('($parameter) => $parameter'));
   for (final (name, expression) in expressions) {
     closure = closure.cascade(name).assign(expression);
   }
   return closure;
+}
+
+/// The first of the [candidates] which is not used, else the first one
+/// followed by a number (`b0`, `b1`...).
+String unusedName(
+  List<String> candidates,
+  bool Function(String name) isUsed,
+) {
+  for (final candidate in candidates) {
+    if (!isUsed(candidate)) return candidate;
+  }
+
+  var index = 0;
+  while (isUsed('${candidates.first}$index')) {
+    index++;
+  }
+
+  return '${candidates.first}$index';
 }

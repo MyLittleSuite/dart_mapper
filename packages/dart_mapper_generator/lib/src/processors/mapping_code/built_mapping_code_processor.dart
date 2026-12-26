@@ -67,10 +67,6 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
           }
         }
 
-        final reserved = {
-          ...context.importAliases.values,
-          for (final parameter in method.parameters) parameter.field.name,
-        };
         Expression targetInstance;
 
         if (method.isOverride) {
@@ -86,7 +82,6 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
                     ),
                   )
                   .toList(growable: false),
-              reserved: reserved,
             ),
           ]);
         } else {
@@ -109,7 +104,6 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
                           ),
                         )
                         .toList(growable: false),
-                    reserved: reserved,
                   ),
                 ])
               ]);

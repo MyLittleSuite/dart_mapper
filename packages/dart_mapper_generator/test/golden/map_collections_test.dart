@@ -33,6 +33,7 @@ void main() async {
 
   for (final source in const [
     'built_prefix_shadow_test_src.dart',
+    'closure_names_test_src.dart',
     'map_collection_defaults_test_src.dart',
     'typed_map_values_test_src.dart',
     'map_item_converters_test_src.dart',

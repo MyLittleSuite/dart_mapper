@@ -143,7 +143,10 @@ class DefaultExpressionFactory extends ExpressionFactory {
                     ? receiver.nullSafeProperty('map')
                     : receiver.property('map'))
                 .call([
-                _entryClosure(_convertItem(context, refer('value'))),
+                _entryClosure(
+                  context,
+                  (value) => _convertItem(context, value),
+                ),
               ])
             : receiver;
 
@@ -229,7 +232,10 @@ class DefaultExpressionFactory extends ExpressionFactory {
         argument: (receiver) => _plainMap(
           converts
               ? receiver.property('map').call([
-                  _entryClosure(_convertSet(context, refer('value'))),
+                  _entryClosure(
+                    context,
+                    (value) => _convertSet(context, value),
+                  ),
                 ])
               : receiver,
           sourceType,
@@ -243,7 +249,9 @@ class DefaultExpressionFactory extends ExpressionFactory {
             changesSets
         ? map.property('map').call([
             _entryClosure(
-              _collectionOf(context, setType, _convertSet(context, refer('value'))),
+              context,
+              (value) =>
+                  _collectionOf(context, setType, _convertSet(context, value)),
             ),
           ])
         : map;
@@ -251,9 +259,10 @@ class DefaultExpressionFactory extends ExpressionFactory {
     if (targetType.isFicIMapOfSets) {
       return access('map').call([
         _entryClosure(
-          converts
-              ? _convertSet(context, refer('value')).property('toISet').call([])
-              : refer('value'),
+          context,
+          (value) => converts
+              ? _convertSet(context, value).property('toISet').call([])
+              : value,
         ),
       ]);
     } else if (targetType.isFicIMap) {
@@ -422,7 +431,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
   /// `(item) => convert(item)`
   Expression _itemClosure(ExpressionContext context) => Method(
         (b) {
-          final itemName = 'item';
+          final itemName = context.closureParameter('item');
 
           b.requiredParameters.add(
             Parameter(
@@ -434,14 +443,22 @@ class DefaultExpressionFactory extends ExpressionFactory {
       ).closure;
 
   /// `(key, value) => MapEntry(key, <value>)`
-  Expression _entryClosure(Expression value) => Method((b) {
-        b.requiredParameters.add(Parameter((b) => b..name = 'key'));
-        b.requiredParameters.add(Parameter((b) => b..name = 'value'));
-        b.body = refer('MapEntry').newInstance([
-          refer('key'),
-          value,
-        ]).code;
-      }).closure;
+  Expression _entryClosure(
+    ExpressionContext context,
+    Expression Function(Expression value) convert,
+  ) {
+    final key = context.closureParameter('key');
+    final value = context.closureParameter('value');
+
+    return Method((b) {
+      b.requiredParameters.add(Parameter((b) => b..name = key));
+      b.requiredParameters.add(Parameter((b) => b..name = value));
+      b.body = refer('MapEntry').newInstance([
+        refer(key),
+        convert(refer(value)),
+      ]).code;
+    }).closure;
+  }
 
   /// The [item] of a collection, converted by the extra mapping method if
   /// any. A collection holds built values, never their builders.
