@@ -519,6 +519,13 @@ void main() async {
   );
   testAnnotatedElements<Mapper>(ficAliasReader, generator);
 
+  // Group: conditional defaults of built collections (#149)
+  final builtConditionDefaultReader = await initializeLibraryReaderForDirectory(
+    'test/golden/src',
+    'built_condition_default_test_src.dart',
+  );
+  testAnnotatedElements<Mapper>(builtConditionDefaultReader, generator);
+
   // Keep the fixture importing both built_collection and FIC last so older
   // analyzer versions can resolve both libraries during lazy evaluation.
   // Group: collections of fast_immutable_collections (#93)

@@ -30,6 +30,7 @@ import 'package:dart_mapper_generator/src/exceptions/invalid_nested_target_error
 import 'package:dart_mapper_generator/src/extensions/class_element.dart';
 import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/extensions/element.dart';
+import 'package:dart_mapper_generator/src/misc/library_scope.dart';
 import 'package:dart_mapper_generator/src/models/binding.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 
@@ -271,7 +272,7 @@ void _validateAccessible(
     );
   }
 
-  if (!_isNameable(library, nestedClass, importAliases)) {
+  if (lookupGeneratedName(library, nestedClass, importAliases) != nestedClass) {
     throw InvalidNestedTargetError(
       target: target,
       description: "'${nestedClass.displayName}' is not imported by the "
@@ -281,34 +282,6 @@ void _validateAccessible(
       element: element,
     );
   }
-}
-
-/// Whether [element] can be named in [library], directly or through the
-/// prefix it is imported with.
-bool _isNameable(
-  LibraryElement library,
-  ClassElement element,
-  Map<Uri, String>? importAliases,
-) {
-  final name = element.name;
-  if (name == null) {
-    return false;
-  }
-
-  final scope = library.firstFragment.scope;
-  if (scope.lookup(name).getter == element) {
-    return true;
-  }
-
-  final prefix = importAliases?[element.library.firstFragment.source.uri];
-  if (prefix != null) {
-    final prefixElement = scope.lookup(prefix).getter;
-    if (prefixElement is PrefixElement) {
-      return prefixElement.scope.lookup(name).getter == element;
-    }
-  }
-
-  return false;
 }
 
 /// The types of the parameters of the main constructor of [cls], resolved

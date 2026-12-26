@@ -160,13 +160,27 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
               ? literalString(binding.defaultValue!)
               : CodeExpression(Code(binding.defaultValue!)))
           : literalNull;
-      // A built value is assigned to its builder setter as a builder.
-      if (binding.defaultValue != null && binding.target.type.isBuiltValue) {
-        final constructor =
-            binding.target.type.element!.classElement.mainConstructor;
-        falseExpr = refer(
-          [context.resolveConstructor(constructor), 'Builder'].join(),
-        ).newInstance([]).cascade('replace').call([falseExpr]).parenthesized;
+      // The builder setters take builders: a built value and the built
+      // collections are wrapped in theirs. A `null` default needs none.
+      if (binding.defaultValue != null &&
+          binding.defaultValue!.trim() != 'null') {
+        final targetType = binding.target.type;
+        final collectionBuilder = targetType.isBuiltList
+            ? 'ListBuilder'
+            : targetType.isBuiltSet
+                ? 'SetBuilder'
+                : targetType.isBuiltMap
+                    ? 'MapBuilder'
+                    : null;
+
+        if (collectionBuilder != null) {
+          falseExpr = refer(collectionBuilder).call([falseExpr]);
+        } else if (targetType.isBuiltValue) {
+          final constructor = targetType.element!.classElement.mainConstructor;
+          falseExpr = refer(
+            [context.resolveConstructor(constructor), 'Builder'].join(),
+          ).newInstance([]).cascade('replace').call([falseExpr]).parenthesized;
+        }
       }
       result = condition.conditional(result, falseExpr);
     }

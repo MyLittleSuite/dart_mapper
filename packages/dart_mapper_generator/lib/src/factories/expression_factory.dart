@@ -77,7 +77,7 @@ class ExpressionContext with AliasesMixin {
   /// same as no default, unless it is the text of a `String`.
   bool get hasDefault =>
       defaultValue != null &&
-      (defaultValue != 'null' || counterpartField.type.isDartCoreString);
+      (defaultValue!.trim() != 'null' || counterpartField.type.isDartCoreString);
 
   /// Whether a collection is assigned as it is to a target which is not a
   /// collection, such as `Object` or `dynamic`.

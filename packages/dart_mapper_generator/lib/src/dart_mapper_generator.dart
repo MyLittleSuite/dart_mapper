@@ -29,6 +29,7 @@ import 'package:code_builder/code_builder.dart';
 import 'package:dart_mapper/dart_mapper.dart';
 import 'package:dart_mapper_generator/src/analyzers/analyzer.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/analyzer_context.dart';
+import 'package:dart_mapper_generator/src/analyzers/missing_imports_validator.dart';
 import 'package:dart_mapper_generator/src/exceptions/wrong_mapper_annotation_usage_error.dart';
 import 'package:dart_mapper_generator/src/extensions/annotations.dart';
 import 'package:dart_mapper_generator/src/models/bindings.dart';
@@ -40,11 +41,13 @@ class DartMapperGenerator extends GeneratorForAnnotation<Mapper> {
   final Analyzer<Map<Uri, String>> importAliasesAnalyzer;
   final ComponentProcessor<Class> mapperProcessor;
   final Analyzer<Bindings> analyzer;
+  final MissingImportsValidator missingImportsValidator;
 
   const DartMapperGenerator({
     required this.importAliasesAnalyzer,
     required this.mapperProcessor,
     required this.analyzer,
+    this.missingImportsValidator = const MissingImportsValidator(),
   });
 
   @override
@@ -86,8 +89,16 @@ class DartMapperGenerator extends GeneratorForAnnotation<Mapper> {
     );
 
     final emitter = DartEmitter(useNullSafetySyntax: true);
+    final code = library.accept(emitter).toString();
+    missingImportsValidator.validate(
+      mapperClass: element,
+      mapper: bindings.mapperClass,
+      importAliases: importAliases,
+      code: code,
+    );
+
     return DartFormatter(
       languageVersion: DartFormatter.latestShortStyleLanguageVersion,
-    ).format(library.accept(emitter).toString());
+    ).format(code);
   }
 }

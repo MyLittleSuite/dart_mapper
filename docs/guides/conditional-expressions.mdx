@@ -79,6 +79,8 @@ If the target field is non-nullable and no `defaultValue` is set, the generator 
 UserOutput toOutput(UserInput source);
 ```
 
+The default is a value of the target type. For the built collections of a Built Value target it is wrapped in the builder: `defaultValue: 'BuiltList()'` generates `source.active ? ListBuilder(...) : ListBuilder(BuiltList())`.
+
 ## String Interpolation in Conditions
 
 Use raw strings to avoid annotation-time interpolation:
