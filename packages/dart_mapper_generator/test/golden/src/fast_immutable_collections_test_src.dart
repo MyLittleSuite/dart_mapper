@@ -1899,3 +1899,53 @@ abstract class FicConvertedTypedMapMapper {
 
   FicEncoded decode(Object value) => value as FicEncoded;
 }
+
+class FicRows {
+  final List<List<int>> rows;
+  final int quantity;
+  final List<List<int>> counts;
+  final List<List<int>?> optionalRows;
+  FicRows(this.rows, this.quantity, this.counts, this.optionalRows);
+}
+
+class FicTable {
+  final IList<IList<String>> rows;
+  final IList<IList<int>> counts;
+  final List<BuiltSet<String>?> optionalRows;
+  const FicTable(
+      {required this.rows, required this.counts, required this.optionalRows});
+}
+
+abstract class BuiltTable implements Built<BuiltTable, BuiltTableBuilder> {
+  BuiltList<BuiltList<String>> get rows;
+  int get quantity;
+  int get total;
+  BuiltList<int> get codes;
+
+  factory BuiltTable([void Function(BuiltTableBuilder)? updates]) =>
+      throw UnimplementedError();
+}
+
+abstract class BuiltTableBuilder
+    implements Builder<BuiltTable, BuiltTableBuilder> {}
+
+@ShouldGenerate('source.counts.map((item) => item.toIList()).toIList()',
+    contains: true)
+@ShouldGenerate('BuiltSet.of(item.map((item) => encode(item)))', contains: true)
+@ShouldGenerate('item.map((item) => encode(item)).toIList()', contains: true)
+@ShouldGenerate('BuiltList.of(item.map((item) => encode(item)))',
+    contains: true)
+@ShouldGenerate('..quantity = source.quantity * 100', contains: true)
+@ShouldGenerate('..total = source.quantity * 2', contains: true)
+@ShouldGenerate('..codes = (BuiltList<int>([7])).toBuilder()', contains: true)
+@Mapper()
+abstract class FicRowsMapper {
+  FicTable immutable(FicRows source);
+
+  @Mapping(target: 'quantity', expression: 'source.quantity * 100')
+  @Mapping(target: 'total', expression: 'source.quantity * 2')
+  @Mapping(target: 'codes', expression: 'BuiltList<int>([7])')
+  BuiltTable built(FicRows source);
+
+  String encode(int value) => value.toString();
+}

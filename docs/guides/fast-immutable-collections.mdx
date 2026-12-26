@@ -138,6 +138,8 @@ PlaylistDto toDto(Playlist playlist) {
 }
 ```
 
+In class → class mappings, [nested collections](/guides/collections#nested-collections) are converted recursively. For example, `List<List<int>>` becomes `IList<IList<int>>` by calling `toIList()` on each row and on the outer iterable.
+
 Items and map values are converted as in any other collection: by a method of the mapper, by a mapper listed in `uses`, or by a generated private method. Nullable collections stay nullable (`dto.notes?.toIList()`).
 
 ## Freezed Classes
@@ -483,7 +485,6 @@ Playlist fromMap(Map<String, dynamic> map) {
 | Limitation | Workaround |
 |------------|------------|
 | An `IMapOfSets` is not converted in class ↔ Map mappings: it is written as it is and read with a cast | a [`callable`](/guides/callable-mapping) |
-| In class → class mappings, a collection inside another collection is not converted to a different type (`List<List<int>>` → `IList<IList<int>>`), as for `dart:core` collections. The sets of an `IMapOfSets` are | a hand-written method converting the whole collection, or a [`callable`](/guides/callable-mapping) |
 | The configuration of a collection (`ConfigList`, `ConfigSet`, `ConfigMap`) is not carried over to a collection of another type: the default one is used | a [`callable`](/guides/callable-mapping) |
 
 ## Run the Generator

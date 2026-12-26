@@ -42,6 +42,24 @@ class BuiltExpressionFactory extends ExpressionFactory {
 
   @override
   Expression create(ExpressionContext context) {
+    // An expression supplies a finished value. Only a builder setter
+    // needs an adaptation, including for a nested built_value object.
+    if (context.expression != null) {
+      final value = super.basic(context);
+      final target = context.counterpartField.type;
+      if (context.expression!.trim() == 'null' ||
+          !(target.isBuiltValue ||
+              target.isBuiltList ||
+              target.isBuiltSet ||
+              target.isBuiltMap)) {
+        return value;
+      }
+      return (target.isNullable
+              ? value.parenthesized.nullSafeProperty('toBuilder')
+              : value.parenthesized.property('toBuilder'))
+          .call([]);
+    }
+
     // Constant bindings: skip all collection/nested/map special handling.
     if (context.constant != null) {
       return super.basic(context);

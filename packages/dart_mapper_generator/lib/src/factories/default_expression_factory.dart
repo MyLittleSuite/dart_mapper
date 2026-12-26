@@ -35,18 +35,10 @@ import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/map
 class DefaultExpressionFactory extends ExpressionFactory {
   @override
   Expression create(ExpressionContext context) {
-    // Constant bindings: skip all collection/nested/map special handling.
-    if (context.constant != null) {
-      return super.basic(context);
-    }
-
-    // An expression is already the immutable collection of the target.
-    if (context.expression != null &&
-        context.counterpartField.type.isFicCollection) {
-      return super.basic(context);
-    }
-
-    if (context.assignsCollection) {
+    // Constants and expressions already supply a value of the target type.
+    if (context.constant != null ||
+        context.expression != null ||
+        context.assignsCollection) {
       return super.basic(context);
     }
 
@@ -56,11 +48,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     if (context.expressionMappingMethod == null &&
         (field is MapField || field is IterableField)) {
       final source = super.basic(context, applyDefault: false);
-      final converted = _convertsWhole(context)
-          ? _convertWhole(context, source)
-          : field is MapField
-              ? _createMap(context, field, source)
-              : _createIterable(context, source);
+      final converted = _collection(context, source);
 
       return context.hasDefault
           ? converted.parenthesized.ifNullThen(defaultExpression(context))
@@ -92,6 +80,25 @@ class DefaultExpressionFactory extends ExpressionFactory {
     }
 
     return basicExpression;
+  }
+
+  Expression _collection(ExpressionContext context, Expression source) {
+    if (_convertsWhole(context)) return _convertWhole(context, source);
+
+    final field = context.field;
+    return field is MapField
+        ? _createMap(context, field, source)
+        : _createIterable(context, source);
+  }
+
+  /// A different collection type at the next level needs mapping even if
+  /// there is no converter at the leaf (`List<List<int>>` to `IList<IList<int>>`).
+  bool _convertsItems(ExpressionContext context) {
+    if (context.extraMappingMethod != null) return true;
+    final items = collectionItems(context.field, context.counterpartField);
+    return items != null &&
+        items.$1.type != items.$2.type &&
+        collectionItems(items.$1, items.$2) != null;
   }
 
   /// Whether the extra mapping method converts the whole collection of the
@@ -134,7 +141,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
 
     // The entries are mapped one by one to convert their values, or to copy
     // the map. Changing the type of the map is already a copy.
-    final converts = extra != null ||
+    final converts = _convertsItems(context) ||
         !(sourceType.isFicIMap || targetType.isFicMap) ||
         (sourceType.isFicIMap && targetType.isFicIMap);
     Expression mapped(Expression receiver, {required bool nullAware}) =>
@@ -150,7 +157,8 @@ class DefaultExpressionFactory extends ExpressionFactory {
               ])
             : receiver;
 
-    final entries = mapped(basicExpression, nullAware: context.nullAwareAccess);
+    late final entries =
+        mapped(basicExpression, nullAware: context.nullAwareAccess);
     Expression access(Expression receiver, String name) =>
         context.nullAwareAccess && !converts
             ? receiver.nullSafeProperty(name)
@@ -216,7 +224,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     final sourceType = field.type;
     final targetType = context.counterpartField.type;
     final nullable = context.nullableSource;
-    final converts = context.extraMappingMethod != null;
+    final converts = _convertsItems(context);
 
     Expression access(String name) => context.nullAwareAccess
         ? basicExpression.nullSafeProperty(name)
@@ -315,11 +323,11 @@ class DefaultExpressionFactory extends ExpressionFactory {
     final mapProperty = context.nullAwareAccess
         ? basicExpression.nullSafeProperty('map')
         : basicExpression.property('map');
-    final cloneExpression = mapProperty.call([_itemClosure(context)]);
+    late final cloneExpression = mapProperty.call([_itemClosure(context)]);
 
     // The collections of fast_immutable_collections are created out of the
     // source itself when its items are not converted.
-    final converts = context.extraMappingMethod != null;
+    final converts = _convertsItems(context);
 
     if ((targetType.isBuiltList || targetType.isBuiltSet) &&
         !_isBuiltOwner(context)) {
@@ -373,14 +381,15 @@ class DefaultExpressionFactory extends ExpressionFactory {
   /// Whether the mapped class is a built_value one: its builder wraps the
   /// built collections, so they are not created here.
   bool _isBuiltOwner(ExpressionContext context) =>
+      !context.isCollectionItem &&
       context.currentMethod.returnType?.isBuiltValue == true;
 
   /// The items of the [set] of an `IMapOfSets`, converted by the extra mapping
   /// method if any.
   Expression _convertSet(ExpressionContext context, Expression set) =>
-      context.extraMappingMethod == null
-          ? set
-          : set.property('map').call([_itemClosure(context)]);
+      _convertsItems(context)
+          ? set.property('map').call([_itemClosure(context)])
+          : set;
 
   /// Whether the sets of a map, `ISet`s when [immutable] and `Set`s
   /// otherwise, are not of the [type] of the sets of the target. A set is
@@ -464,19 +473,40 @@ class DefaultExpressionFactory extends ExpressionFactory {
   /// any. A collection holds built values, never their builders.
   Expression _convertItem(ExpressionContext context, Expression item) {
     final extra = context.extraMappingMethod;
-    if (extra == null) {
-      return item;
+    if (!_convertsItems(context)) return item;
+
+    final items = collectionItems(context.field, context.counterpartField);
+    if (items != null &&
+        extra?.convertsFrom(items.$1.type) != true &&
+        collectionItems(items.$1, items.$2) != null) {
+      final (source, target) = items;
+      return _collection(
+        ExpressionContext(
+          field: source,
+          counterpartField: target,
+          origin: context.origin,
+          currentMethod: context.currentMethod,
+          extraMappingMethod: extra,
+          importAliases: context.importAliases,
+          library: context.library,
+          isCollectionItem: true,
+        ),
+        item,
+      );
     }
+    if (extra == null) return item;
 
     final call = refer(extra.name).call([item]);
-    if (!extra.returnsBuilder) {
-      return call;
-    }
-
-    return (extra.optionalReturn
-            ? call.nullSafeProperty('build')
-            : call.property('build'))
-        .call([]);
+    final result = extra.returnsBuilder
+        ? (extra.optionalReturn
+                ? call.nullSafeProperty('build')
+                : call.property('build'))
+            .call([])
+        : call;
+    return items?.$1.nullable == true &&
+            extra.firstParameterType?.isNullable == false
+        ? item.conditionalNull(result)
+        : result;
   }
 
   /// The [map], of the type of [sourceType], as a `dart:core` map.
@@ -502,7 +532,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
       context.resolveClass(type),
     );
     final arguments = [
-      argument(nullable
+      argument(nullable && !context.isCollectionItem
           ? nonNullSource(context, basicExpression)
           : basicExpression),
     ];

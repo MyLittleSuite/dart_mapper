@@ -64,6 +64,7 @@ class AnalyzerContext with AliasesMixin {
                   useNullability: useNullabilityForReturn,
                 ) &&
                 usage.parameters.length == parameters.length &&
+                !usage.parameters.any((parameter) => parameter.isNamed) &&
                 usage.parameters.every(
                   (parameter) => parameters.any(
                     (param) => param.same(

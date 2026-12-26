@@ -27,7 +27,6 @@ import 'package:dart_mapper_generator/src/analyzers/analyzer.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/analyzer_context.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/field_analyzer_context.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/fields_analyzer_context.dart';
-import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/models/binding.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/mapping_parameter.dart';
@@ -51,61 +50,27 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
       throw ArgumentError('context must be a FieldsAnalyzerContext');
     }
 
-    final source = context.source;
-    final target = context.target;
+    var source = context.source;
+    var target = context.target;
+    var isItem = false;
 
-    // A method converting a whole immutable collection wins over the ones
-    // converting its items, wherever they are declared.
-    if (source.type.isFicCollection || target.type.isFicCollection) {
-      final whole = _findWholeMethod(context, source, target);
-      if (whole != null) {
-        return whole;
-      }
+    // Try a whole converter before descending into elements or map values.
+    // The expression factory follows the same pairs to emit the call.
+    while (true) {
+      final method = _findMethod(context, source, target, isItem: isItem);
+      if (method != null) return method;
+
+      final items = collectionItems(source, target);
+      if (items == null) break;
+      (source, target) = items;
+      isItem = true;
     }
 
-    final sourceField = _extractGeneric(source, counterpart: target);
-    final targetField = _extractGeneric(target, counterpart: source);
+    // Only classes and enums can be mapped by a generated private method.
+    if (!_canGenerate(source) || !_canGenerate(target)) return null;
 
-    // The collections of fast_immutable_collections held by another collection
-    // are converted by a declared method only.
-    final sourceItem = sourceField ?? _immutableItem(source);
-    final targetItem = targetField ?? _immutableItem(target);
-
-    final sourceFields = _getNestedFields(sourceField);
-    final targetFields = _getNestedFields(targetField);
-
-    final mapperUsage = _findCorrectMethodUsage(
-      context: context,
-      source: source,
-      target: target,
-      internally: false,
-      sourceField: sourceItem,
-      targetField: targetItem,
-      sourceFields: sourceFields,
-      targetFields: targetFields,
-    );
-    if (mapperUsage != null) {
-      return ExternalMappingMethod(mapperUsage: mapperUsage);
-    }
-
-    final internalMapperUsage = _findCorrectMethodUsage(
-      context: context,
-      source: source,
-      target: target,
-      internally: true,
-      sourceField: sourceItem,
-      targetField: targetItem,
-      sourceFields: sourceFields,
-      targetFields: targetFields,
-    );
-    if (internalMapperUsage != null) {
-      return InternalMappingMethod(mapperUsage: internalMapperUsage);
-    }
-
-    if (targetField == null || sourceField == null) {
-      return null;
-    }
-
+    final sourceFields = _getNestedFields(source);
+    final targetFields = _getNestedFields(target);
     final bindings = <Binding>[];
     for (final targetField in targetFields) {
       final field = sourceFields
@@ -142,167 +107,97 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
         internalMapperUsages: context.internalMapperUsages,
         mapperClass: context.mapperClass,
         importAliases: context.importAliases,
-        field: targetField,
+        field: target,
       ),
     );
 
     return GeneratedPrivateMappingMethod(
       context: context,
-      returnType: targetField.type,
+      returnType: target.type,
       parameters: [
         MappingParameter(
-          field: sourceField,
-          isNullable: sourceField.nullable,
+          field: source,
+          isNullable: source.nullable,
         ),
       ],
-      optionalReturn: targetField.nullable,
+      optionalReturn: target.nullable,
       bindings: bindings,
       behavior: behavior,
     );
   }
 
-  static MappingMethod? _findWholeMethod(
+  static MappingMethod? _findMethod(
     AnalyzerContext context,
     Field source,
-    Field target,
-  ) {
-    MapperUsage? find({required bool internally}) => context.findUsage(
-          target.type,
-          [source.type],
-          internally: internally,
-          useNullabilityForParams: false,
-          useNullabilityForReturn: false,
-        );
+    Field target, {
+    required bool isItem,
+  }) {
+    MapperUsage? find({required bool internally}) {
+      final method = context.findUsage(
+        target.type,
+        [source.type],
+        internally: internally,
+        useNullabilityForParams: isItem,
+        useNullabilityForReturn: isItem,
+      );
+      if (method != null) return method;
 
-    final external = find(internally: false);
-    if (external != null) {
-      return ExternalMappingMethod(mapperUsage: external);
+      if (isItem) {
+        final library = context.mapperClass.library;
+        final system = library.typeSystem;
+        final result = system.promoteToNonNull(target.type);
+
+        // Prefer a converter taking the exact source type, even if its
+        // non-null result will be used for a nullable target.
+        if (target.nullable) {
+          final acceptsSource = context.findUsage(
+            result,
+            [source.type],
+            internally: internally,
+          );
+          if (acceptsSource != null) return acceptsSource;
+        }
+
+        // T can be passed to T?. The reverse needs a null guard, which is
+        // only valid for a nullable target. Keep type arguments unchanged.
+        if (source.nullable && !target.nullable) return null;
+        final parameter = source.nullable
+            ? system.promoteToNonNull(source.type)
+            : system.leastUpperBound(
+                source.type, library.typeProvider.nullType);
+        final acceptsTarget = context.findUsage(
+          target.type,
+          [parameter],
+          internally: internally,
+        );
+        if (acceptsTarget != null || !target.nullable) return acceptsTarget;
+        return context.findUsage(result, [parameter], internally: internally);
+      }
+
+      // Preserve the field-based lookup for a direct mapping.
+      return context.findUsage(
+        target.type,
+        _getNestedFields(source)
+            .map((field) => field.type)
+            .toList(growable: false),
+        internally: internally,
+        useNullabilityForReturn: false,
+      );
     }
 
-    final internal = find(internally: true);
+    final external = find(internally: false);
+    if (external != null) return ExternalMappingMethod(mapperUsage: external);
 
+    final internal = find(internally: true);
     return internal == null
         ? null
         : InternalMappingMethod(mapperUsage: internal);
   }
 
-  static MapperUsage? _findCorrectMethodUsage({
-    required AnalyzerContext context,
-    required Field source,
-    required Field target,
-    required bool internally,
-    Field? sourceField,
-    Field? targetField,
-    List<Field>? sourceFields,
-    List<Field>? targetFields,
-  }) {
-    var mapperUsage = context.findUsage(
-      target.type,
-      [source.type],
-      internally: internally,
-      useNullabilityForParams: false,
-      useNullabilityForReturn: false,
-    );
-    if (mapperUsage != null) {
-      return mapperUsage;
-    }
+  static bool _canGenerate(Field field) =>
+      field is NestedField || field is EnumField;
 
-    mapperUsage = sourceField != null
-        ? context.findUsage(
-            target.type,
-            [sourceField.type],
-            internally: internally,
-            useNullabilityForReturn: false,
-          )
-        : null;
-    if (mapperUsage != null) {
-      return mapperUsage;
-    }
-
-    mapperUsage = sourceFields != null
-        ? context.findUsage(
-            target.type,
-            sourceFields.map((field) => field.type).toList(growable: false),
-            internally: internally,
-            useNullabilityForReturn: false,
-          )
-        : null;
-    if (mapperUsage != null) {
-      return mapperUsage;
-    }
-
-    mapperUsage = targetField != null
-        ? context.findUsage(
-            targetField.type,
-            [source.type],
-            internally: internally,
-            useNullabilityForParams: false,
-          )
-        : null;
-    if (mapperUsage != null) {
-      return mapperUsage;
-    }
-
-    mapperUsage = targetField != null && sourceField != null
-        ? context.findUsage(
-            targetField.type,
-            [sourceField.type],
-            internally: internally,
-          )
-        : null;
-    if (mapperUsage != null) {
-      return mapperUsage;
-    }
-
-    mapperUsage = targetField != null && sourceFields != null
-        ? context.findUsage(
-            targetField.type,
-            sourceFields.map((field) => field.type).toList(growable: false),
-            internally: internally,
-          )
-        : null;
-    if (mapperUsage != null) {
-      return mapperUsage;
-    }
-
-    return null;
-  }
-
-  /// The item of the collection [field], when it is in turn a collection of
-  /// fast_immutable_collections.
-  static Field? _immutableItem(Field field) {
-    final item = switch (field) {
-      IterableField(:final item) => item,
-      MapField(:final value) => value,
-      _ => null,
-    };
-
-    return item?.type.isFicCollection == true ? item : null;
-  }
-
-  /// The field whose type is mapped by the extra mapping method: the field
-  /// itself or the items of its collection.
-  ///
-  /// The sets of a map are looked into only when its [counterpart] is an
-  /// `IMapOfSets`, whose second type argument is the type of the items of its
-  /// sets: `Map<String, Set<Foo>>` is mapped as `IMapOfSets<String, Foo>`.
-  static Field? _extractGeneric(Field? field, {Field? counterpart}) =>
-      switch (field) {
-        NestedField() => field,
-        EnumField() => field,
-        IterableField(:final item) when item is NestedField => item,
-        IterableField(:final item) when item is EnumField => item,
-        MapField(:final value) when value is NestedField => value,
-        MapField(:final value) when value is EnumField => value,
-        MapField(:final IterableField value)
-            when counterpart?.type.isFicIMapOfSets == true &&
-                (value.item is NestedField || value.item is EnumField) =>
-          value.item,
-        DynamicField() => null,
-        _ => null,
-      };
-
-  static List<Field> _getNestedFields(Field? field) => switch (field) {
+  static List<Field> _getNestedFields(Field field) => switch (field) {
         NestedField(:final fields) => fields,
         EnumField(:final values) => values,
         _ => [],

@@ -212,6 +212,15 @@ class BindingsAnalyzerContext extends MethodAnalyzerContext {
       }
     }
     if (annotation.expression != null) {
+      if (annotation.ignore) {
+        throw InvalidMappingCombinationError(
+          target: annotation.target,
+          conflictDescription: 'expression cannot be combined with ignore',
+          guidance:
+              'Remove expression to skip the field or remove ignore to assign the expression.',
+          element: method,
+        );
+      }
       if (annotation.source != null) {
         throw InvalidMappingCombinationError(
           target: annotation.target,
