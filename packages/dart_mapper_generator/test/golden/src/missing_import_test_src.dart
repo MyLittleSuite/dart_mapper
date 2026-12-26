@@ -86,3 +86,37 @@ class MiUnnamedMapperImpl extends MiUnnamedMapper {
 abstract class MiUnnamedMapper {
   MiOutB to(MiOutA a);
 }
+
+// The names of the methods and of the parameters are not types.
+@ShouldGenerate(
+  r'''
+class MiSameNamesMapperImpl extends MiSameNamesMapper {
+  MiSameNamesMapperImpl({required this.miInnerMapper});
+
+  final MiInnerMapper miInnerMapper;
+
+  @override
+  MiOutB MiInA(MiOutA MiInB) {
+    return MiOutB(miInnerMapper.convert(MiInB.i));
+  }
+}
+''',
+)
+@Mapper(uses: {MiInnerMapper})
+abstract class MiSameNamesMapper {
+  // ignore: non_constant_identifier_names
+  MiOutB MiInA(MiOutA MiInB);
+}
+
+// The builder is named by the generated code only, not by the models.
+@ShouldThrow(
+  "The code generated for 'MiBuilderMapper' uses types that are not visible "
+  "from the file of the mapper 'missing_import_test_src.dart': 'ListBuilder'.\n"
+  "Fix: Add to 'missing_import_test_src.dart' (and do not hide the types):\n"
+  "the import of the library of 'package:built_collection' "
+  "exporting 'ListBuilder'",
+)
+@Mapper()
+abstract class MiBuilderMapper {
+  MiBuiltNumbers to(MiNumbers numbers);
+}

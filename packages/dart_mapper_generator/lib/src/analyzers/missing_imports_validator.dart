@@ -26,10 +26,13 @@
  */
 
 import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:dart_mapper_generator/src/exceptions/missing_import_error.dart';
+import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/misc/library_scope.dart';
 import 'package:dart_mapper_generator/src/models/binding.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapper_class.dart';
@@ -76,13 +79,26 @@ class MissingImportsValidator {
       return;
     }
 
-    // The type of a field is not always named by the code.
-    final names = _names(code);
-    final named = missing.where((element) {
-      final prefix = importAliases[element.library.firstFragment.source.uri];
+    // The type of a field is not always named by the code. In an expression,
+    // the members of the mapper and the parameters are not types, whatever
+    // their name is.
+    final visitor = _TypeNamesVisitor(notTypes: {
+      for (final type in [mapperClass.thisType, ...mapperClass.allSupertypes])
+        for (final method in type.methods) method.name,
+      for (final field in mapper.instanceFields) field.name,
+      for (final method in methods) ...[
+        method.name,
+        for (final parameter in method.parameters) parameter.field.name,
+      ],
+    });
+    parseString(content: code, throwIfDiagnostics: false).unit.accept(visitor);
 
-      return names.contains((prefix, element.name));
-    }).toList();
+    final named = {
+      for (final element in missing)
+        element: importAliases[element.library.firstFragment.source.uri],
+    }..removeWhere(
+        (element, prefix) => !visitor.names.contains((prefix, element.name)),
+      );
     if (named.isNotEmpty) {
       throw MissingImportError(mapperClass: mapperClass, types: named);
     }
@@ -97,34 +113,60 @@ class MissingImportsValidator {
         ],
       );
 
-  /// The declarations of [type] and of its type arguments.
+  /// The declarations of [type], of its builder and of its type arguments.
   Iterable<InterfaceElement> _elements(DartType type) sync* {
     if (type is InterfaceType) {
       yield type.element;
       yield* type.typeArguments.expand(_elements);
+
+      final builder = _builderName(type);
+      final builderElement =
+          builder == null ? null : type.element.library.getClass(builder);
+      if (builderElement != null) {
+        yield builderElement;
+      }
     }
   }
 
-  /// The identifiers of [code] which are not members of another one, with
-  /// their import prefix: `Foo` is `(null, 'Foo')`, `models.Foo` is both
-  /// `(null, 'models')` and `('models', 'Foo')`.
-  Set<(String?, String)> _names(String code) {
-    final names = <(String?, String)>{};
-    var token =
-        parseString(content: code, throwIfDiagnostics: false).unit.beginToken;
-    for (; !token.isEof; token = token.next!) {
-      if (token.type != TokenType.IDENTIFIER) {
-        continue;
-      }
+  /// The builder that the generated code creates for a [type] of built_value
+  /// or built_collection, declared in the same library.
+  String? _builderName(DartType type) => type.isBuiltList
+      ? 'ListBuilder'
+      : type.isBuiltSet
+          ? 'SetBuilder'
+          : type.isBuiltMap
+              ? 'MapBuilder'
+              : type.isBuiltValue
+                  ? '${type.element?.name}Builder'
+                  : null;
+}
 
-      final previous = token.previous;
-      if (previous?.type == TokenType.PERIOD) {
-        names.add((previous!.previous?.lexeme, token.lexeme));
-      } else if (previous?.type != TokenType.QUESTION_PERIOD) {
-        names.add((null, token.lexeme));
-      }
+/// Collects the names which can refer to a type, with their import prefix:
+/// `Foo` is `(null, 'Foo')`, `models.Foo` is `('models', 'Foo')`.
+class _TypeNamesVisitor extends RecursiveAstVisitor<void> {
+  final Set<String?> notTypes;
+  final names = <(String?, String)>{};
+
+  _TypeNamesVisitor({required this.notTypes});
+
+  @override
+  void visitNamedType(NamedType node) {
+    names.add((node.importPrefix?.name.lexeme, node.name.lexeme));
+    super.visitNamedType(node);
+  }
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    final previous = node.token.previous?.type;
+    final isArgumentLabel = node.token.next?.type == TokenType.COLON &&
+        (previous == TokenType.OPEN_PAREN || previous == TokenType.COMMA);
+
+    if (previous == TokenType.PERIOD) {
+      names.add((node.token.previous!.previous?.lexeme, node.name));
+    } else if (previous != TokenType.QUESTION_PERIOD &&
+        !isArgumentLabel &&
+        !notTypes.contains(node.name)) {
+      names.add((null, node.name));
     }
-
-    return names;
   }
 }

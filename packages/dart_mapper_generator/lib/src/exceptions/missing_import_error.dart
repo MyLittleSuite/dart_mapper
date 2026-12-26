@@ -32,16 +32,17 @@ import 'package:source_gen/source_gen.dart';
 /// Thrown when the generated code names types that the file of the mapper, of
 /// which it is a part, does not import.
 class MissingImportError extends InvalidGenerationSourceError {
+  /// The [types] with the prefix that the generated code gives them, if any.
   MissingImportError({
     required ClassElement mapperClass,
-    required Iterable<InterfaceElement> types,
+    required Map<InterfaceElement, String?> types,
   }) : super(
           "The code generated for '${mapperClass.displayName}' uses types that "
           "are not visible from the file of the mapper "
           "'${_fileName(mapperClass)}': "
-          "${types.map((type) => "'${type.displayName}'").join(', ')}.\n"
+          "${types.keys.map((type) => "'${type.displayName}'").join(', ')}.\n"
           "Fix: Add to '${_fileName(mapperClass)}' (and do not hide the types):\n"
-          "${types.map((type) => _import(mapperClass, type)).toSet().join('\n')}",
+          "${types.entries.map((type) => _import(mapperClass, type.key, type.value)).toSet().join('\n')}",
           element: mapperClass,
         );
 
@@ -51,7 +52,12 @@ class MissingImportError extends InvalidGenerationSourceError {
   static Uri _uri(InterfaceElement element) =>
       element.library.firstFragment.source.uri;
 
-  static String _import(ClassElement mapperClass, InterfaceElement type) {
+  static String _import(
+    ClassElement mapperClass,
+    InterfaceElement type,
+    String? prefix,
+  ) {
+    final suffix = prefix == null ? '' : ' as $prefix';
     final from = _uri(mapperClass);
     final to = _uri(type);
     final package = to.pathSegments.firstOrNull;
@@ -59,15 +65,15 @@ class MissingImportError extends InvalidGenerationSourceError {
     if (to.scheme == from.scheme && package == from.pathSegments.firstOrNull) {
       final path = p.url.relative(to.path, from: p.url.dirname(from.path));
 
-      return "import '$path';";
+      return "import '$path'$suffix;";
     }
 
     // The files in `src` are private to their package.
     if (to.scheme == 'package' && to.pathSegments.elementAtOrNull(1) == 'src') {
       return "the import of the library of 'package:$package' "
-          "exporting '${type.displayName}'";
+          "exporting '${type.displayName}'$suffix";
     }
 
-    return "import '$to';";
+    return "import '$to'$suffix;";
   }
 }

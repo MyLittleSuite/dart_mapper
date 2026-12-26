@@ -25,6 +25,11 @@
  *
  */
 
+// ignore_for_file: depend_on_referenced_packages
+
+import 'package:built_collection/built_collection.dart';
+import 'package:built_value/built_value.dart';
+
 import 'missing_import_inner.dart';
 
 class MiOutA {
@@ -62,3 +67,20 @@ class MiInnerMapper {
 
   MiInB convert(MiInA a) => MiInB(a.v);
 }
+
+class MiNumbers {
+  final List<int> values;
+
+  const MiNumbers(this.values);
+}
+
+abstract class MiBuiltNumbers
+    implements Built<MiBuiltNumbers, MiBuiltNumbersBuilder> {
+  BuiltList<int> get values;
+
+  factory MiBuiltNumbers([void Function(MiBuiltNumbersBuilder)? updates]) =>
+      throw UnimplementedError();
+}
+
+abstract class MiBuiltNumbersBuilder
+    implements Builder<MiBuiltNumbers, MiBuiltNumbersBuilder> {}

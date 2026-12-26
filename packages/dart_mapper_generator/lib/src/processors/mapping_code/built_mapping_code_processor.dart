@@ -162,7 +162,8 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
           : literalNull;
       // The builder setters take builders: a built value and the built
       // collections are wrapped in theirs. A `null` default needs none.
-      if (binding.defaultValue != null && binding.defaultValue != 'null') {
+      if (binding.defaultValue != null &&
+          binding.defaultValue!.trim() != 'null') {
         final targetType = binding.target.type;
         final collectionBuilder = targetType.isBuiltList
             ? 'ListBuilder'

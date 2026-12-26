@@ -108,7 +108,7 @@ abstract class BcConditionMapper {
   @Mapping(
     target: 'optional',
     conditionExpression: 's.on',
-    defaultValue: 'null',
+    defaultValue: ' null ',
   )
   BcTarget to(BcSource s);
 }

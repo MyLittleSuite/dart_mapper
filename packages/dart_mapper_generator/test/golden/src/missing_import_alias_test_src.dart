@@ -37,7 +37,7 @@ import 'missing_import_models.dart';
   "The code generated for 'MiAliasMapper' uses types that are not visible from "
   "the file of the mapper 'missing_import_alias_test_src.dart': 'MiInB'.\n"
   "Fix: Add to 'missing_import_alias_test_src.dart' (and do not hide the types):\n"
-  "import 'missing_import_inner.dart';",
+  "import 'missing_import_inner.dart' as inner;",
 )
 @Mapper()
 abstract class MiAliasMapper {
