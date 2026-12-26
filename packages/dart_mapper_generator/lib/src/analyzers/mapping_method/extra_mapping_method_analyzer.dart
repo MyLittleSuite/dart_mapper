@@ -152,6 +152,9 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
           internally: internally,
           useNullabilityForParams: isItem,
           useNullabilityForReturn: isItem,
+          hasDefaultValue: !isItem &&
+              context is FieldsAnalyzerContext &&
+              context.hasCollectionDefault,
         );
         // Keep the existing precedence for fields. A collection method
         // has no field-level qualifiedBy to disambiguate its delegate.

@@ -772,6 +772,13 @@ abstract class FicBuiltHolderMapper {
   FicBuiltHolder toHolder(FicImmutableHolder holder);
 }
 
+@ShouldGenerate('notes: null,', contains: true)
+@Mapper()
+abstract class FicIgnoredNotesMapper {
+  @Mapping(target: 'notes', source: 'ids,tracks', ignore: true)
+  FicBuiltHolder toHolder(FicImmutableHolder holder);
+}
+
 // --- Defaults of an IMap read out of a Map ---
 
 class FicDefaultsHolder {

@@ -34,6 +34,23 @@ abstract class CollMapper {
   CollTarget toTarget(CollSource source);
 }
 
+abstract class NumberConverter {
+  List<int?>? nullableItems(List<int> values);
+  List<int>? convert(List<int> values);
+}
+
+@ShouldGenerate(
+    'numbers: (numberConverter.convert(source.numbers)) ?? const [7]',
+    contains: true)
+@ShouldGenerate('numbers: other.numbers.map((item) => item).toList(',
+    contains: true)
+@Mapper(uses: {NumberConverter})
+abstract class CollDefaultMapper {
+  @Mapping(target: 'numbers', defaultValue: 'const [7]')
+  CollTarget withDefault(CollSource source);
+  CollTarget withoutDefault(CollSource other);
+}
+
 class CollectionCoercionSource {
   final List<int> numbers;
   final Set<String> tags;

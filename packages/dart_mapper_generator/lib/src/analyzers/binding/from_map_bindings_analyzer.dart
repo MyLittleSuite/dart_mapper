@@ -393,6 +393,7 @@ class FromMapBindingsAnalyzer extends Analyzer<List<Binding>> {
           importAliases: run.context.importAliases,
           source: source,
           target: targetField,
+          defaultValue: config.defaultValues[name],
         ),
       );
     }

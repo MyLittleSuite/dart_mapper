@@ -54,6 +54,7 @@ class AnalyzerContext with AliasesMixin {
     required bool internally,
     bool useNullabilityForReturn = true,
     bool useNullabilityForParams = true,
+    bool hasDefaultValue = false,
   }) {
     final usages = internally ? internalMapperUsages : mapperUsages;
     return usages.where((usage) {
@@ -76,8 +77,8 @@ class AnalyzerContext with AliasesMixin {
         ),
       );
       // The loose field lookup ignores every '?'. A whole collection call
-      // can guard the container, never individual elements. A generated
-      // method also has to return a value the target can accept directly.
+      // can guard the container, never individual elements. A field default
+      // can replace a null collection returned by an abstract method.
       if (matches &&
           !useNullabilityForParams &&
           parameters.length == 1 &&
@@ -89,7 +90,7 @@ class AnalyzerContext with AliasesMixin {
               usage.parameters.single.field.type,
             ) &&
             types.isSubtypeOf(
-              usage.isAbstract
+              usage.isAbstract && !hasDefaultValue
                   ? usage.returnType
                   : types.promoteToNonNull(usage.returnType),
               returnType,

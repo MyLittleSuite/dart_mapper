@@ -83,6 +83,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
   }
 
   Expression _collection(ExpressionContext context, Expression source) {
+    if (context.ignored && context.field.nullable) return literalNull;
     if (_convertsWhole(context)) return _convertWhole(context, source);
 
     final field = context.field;
