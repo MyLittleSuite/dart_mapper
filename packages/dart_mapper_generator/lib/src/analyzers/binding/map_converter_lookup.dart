@@ -89,8 +89,9 @@ bool isMapCustomClass(DartType type) {
 ///   element / value type instead. The collections of
 ///   fast_immutable_collections are converted as a whole when a method does;
 /// * a converter is a hand-written (non-abstract) one-parameter method:
-///   `toMap` takes `T` and returns a wire type assignable to the map value
-///   type, other than `T`; `fromMap` returns `T` out of a non-map parameter
+///   `toMap` takes `T` and returns a wire type, other than `T`, assignable to
+///   the type that the map has in its place: the map value type, or the one of
+///   its items when `T` is the item of a collection; `fromMap` returns `T` out of a non-map parameter
 ///   whose type differs from `T`;
 /// * a nested mapper converts `T` to / from a whole map. It may be abstract
 ///   (generated): `Map<String, ...> m(T)` or `T m(Map<String, ...>)`;
@@ -117,22 +118,42 @@ class MapConverterLookup {
 
   /// The method converting [type] or, going inwards, the elements of its
   /// collections: `List<IMap<String, X>>`, then `IMap<String, X>`, then `X`.
-  MappingMethod? findNested(DartType type) {
-    final found = find(type);
+  MappingMethod? findNested(DartType type) => _findNested(type, valueType);
+
+  /// [slot] is the type that the written map has in the place of [type]: the
+  /// items of a `List<String>` value are `String`.
+  MappingMethod? _findNested(DartType type, DartType? slot) {
+    final found = _find(type, slot);
     if (found != null) return found;
 
+    final element = _elementOf(type);
+    if (element == null) return null;
+    if (_isUntyped(slot)) return _findNested(element, null);
+
+    // No item can fit a value which is not a collection of the same kind.
+    final elementSlot = type.isIterable == slot!.isIterable &&
+            type.isMap == slot.isMap
+        ? _elementOf(slot)
+        : null;
+
+    return elementSlot == null ? null : _findNested(element, elementSlot);
+  }
+
+  static DartType? _elementOf(DartType type) {
     final generics = type.asGenerics;
-    final element = type.isIterable
+
+    return type.isIterable
         ? generics?.firstOrNull
         : type.isMap
             ? generics?.elementAtOrNull(1)
             : null;
-
-    return element == null ? null : findNested(element);
   }
 
-  /// The method converting [type], if any.
-  MappingMethod? find(DartType type) {
+  static bool _isUntyped(DartType? slot) =>
+      slot == null || slot is DynamicType || slot.isDartCoreObject;
+
+  /// The method converting [type], if any, to a value of the type [slot].
+  MappingMethod? _find(DartType type, DartType? slot) {
     final plain = context.mapperClass.library.typeSystem.promoteToNonNull(type);
     if (plain is DynamicType ||
         plain.isDartCoreObject ||
@@ -149,11 +170,11 @@ class MapConverterLookup {
 
       final chosen = _single(
             plain,
-            usages.where((u) => _isConverter(u, plain)).toList(),
+            usages.where((u) => _isConverter(u, plain, slot)).toList(),
           ) ??
           _single(
             plain,
-            usages.where((u) => _isNested(u, plain)).toList(),
+            usages.where((u) => _isNested(u, plain, slot)).toList(),
           );
 
       if (chosen != null) {
@@ -172,7 +193,7 @@ class MapConverterLookup {
         useNullability: false,
       );
 
-  bool _isConverter(MapperUsage usage, DartType plain) {
+  bool _isConverter(MapperUsage usage, DartType plain, DartType? slot) {
     if (usage.isAbstract) return false;
 
     final parameter = usage.parameters.single.field.type;
@@ -181,28 +202,27 @@ class MapConverterLookup {
         ? _same(parameter, plain) &&
             !usage.returnType.isDartCoreMap &&
             !_same(usage.returnType, plain) &&
-            _isWire(usage.returnType, plain)
+            _isWire(usage.returnType, plain, slot)
         : _same(usage.returnType, plain) &&
             !parameter.isMapLikeSource &&
             !_same(parameter, plain);
   }
 
-  bool _isNested(MapperUsage usage, DartType plain) {
+  bool _isNested(MapperUsage usage, DartType plain, DartType? slot) {
     final parameter = usage.parameters.single.field.type;
 
     return _isToMap
         ? _same(parameter, plain) &&
             usage.returnType.isDartCoreMap &&
-            _isWire(usage.returnType, plain)
+            _isWire(usage.returnType, plain, slot)
         : _same(usage.returnType, plain) && parameter.isMapLikeSource;
   }
 
-  /// Whether [returnType] can be stored in the written map.
-  bool _isWire(DartType returnType, DartType plain) {
-    final value = valueType;
-    if (value != null && !(value is DynamicType || value.isDartCoreObject)) {
+  /// Whether [returnType] can be stored in the [slot] of the written map.
+  bool _isWire(DartType returnType, DartType plain, DartType? slot) {
+    if (!_isUntyped(slot)) {
       return context.mapperClass.library.typeSystem
-          .isAssignableTo(returnType, value);
+          .isAssignableTo(returnType, slot!);
     }
 
     // Untyped maps accept anything for plain values, but classes, enums and

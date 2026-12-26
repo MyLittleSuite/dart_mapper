@@ -36,6 +36,11 @@ mixin AliasesMixin {
   String? resolvePrefix(DartType type) =>
       importAliases?[type.element?.library?.firstFragment.source.uri];
 
+  /// The [name] of a class declared in the library of [type], such as the
+  /// builder of a built collection, with the import prefix of [type].
+  String resolveSibling(DartType type, String name) =>
+      chainDot([resolvePrefix(type), name]);
+
   /// The name of [type] with its import prefix. The type arguments of a
   /// generic type are prefixed as well (`Box<models.Foo>`).
   String resolveType(DartType type, {bool withNullability = false}) {

@@ -784,6 +784,13 @@ class _ToMapBuilder {
       extra = _qualified(key, source, type);
     } else {
       extra = _converters.findNested(type);
+      // A value which fits the map is not replaced by one which does not: the
+      // converted items of a set are a list.
+      if (extra != null &&
+          !_typeSystem.isAssignableTo(_wire(type, extra), valueType) &&
+          _typeSystem.isAssignableTo(type, valueType)) {
+        extra = null;
+      }
     }
 
     final passThrough = extra == null &&

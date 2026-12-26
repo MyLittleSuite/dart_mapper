@@ -174,7 +174,9 @@ class BuiltMappingCodeProcessor extends ComponentProcessor<Code> {
                     : null;
 
         if (collectionBuilder != null) {
-          falseExpr = refer(collectionBuilder).call([falseExpr]);
+          falseExpr = refer(
+            context.resolveSibling(targetType, collectionBuilder),
+          ).call([falseExpr]);
         } else if (targetType.isBuiltValue) {
           final constructor = targetType.element!.classElement.mainConstructor;
           falseExpr = refer(
