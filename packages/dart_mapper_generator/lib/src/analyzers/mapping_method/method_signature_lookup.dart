@@ -23,6 +23,7 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/type_system.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/method_analyzer_context.dart';
@@ -94,6 +95,9 @@ class MethodSignatureLookup with AliasesMixin {
 
   @override
   Map<Uri, String> get importAliases => context.importAliases;
+
+  @override
+  LibraryElement get library => context.library;
 
   /// The [ExternalMappingMethod] or [InternalMappingMethod] to call for the
   /// [arguments] of the mapping of [target].

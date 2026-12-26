@@ -23,6 +23,7 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+import 'package:analyzer/dart/element/element.dart';
 import 'package:code_builder/code_builder.dart' hide Field;
 import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/extensions/expression.dart';
@@ -46,6 +47,8 @@ class ExpressionContext with AliasesMixin {
   final MappingMethod? extraMappingMethod;
   @override
   final Map<Uri, String>? importAliases;
+  @override
+  final LibraryElement? library;
   final String? defaultValue;
   final String? constant;
   final String? expression;
@@ -64,6 +67,7 @@ class ExpressionContext with AliasesMixin {
     this.expressionMappingMethod,
     this.extraMappingMethod,
     this.importAliases,
+    this.library,
     this.defaultValue,
     this.constant,
     this.expression,

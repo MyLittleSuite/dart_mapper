@@ -29,7 +29,6 @@ import 'package:dart_mapper_generator/src/extensions/dart_type.dart';
 import 'package:dart_mapper_generator/src/extensions/expression.dart';
 import 'package:dart_mapper_generator/src/extensions/mapping_method.dart';
 import 'package:dart_mapper_generator/src/factories/expression_factory.dart';
-import 'package:dart_mapper_generator/src/misc/strings.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/mapping_method.dart';
 
@@ -403,7 +402,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     }
 
     return refer(
-      chainDot([context.resolvePrefix(type), type.element?.name]),
+      context.resolveClass(type),
     ).newInstanceNamed('of', [items]);
   }
 
@@ -483,7 +482,7 @@ class DefaultExpressionFactory extends ExpressionFactory {
     String? constructor,
   }) {
     final reference = refer(
-      chainDot([context.resolvePrefix(type), type.element?.name]),
+      context.resolveClass(type),
     );
     final arguments = [
       argument(nullable

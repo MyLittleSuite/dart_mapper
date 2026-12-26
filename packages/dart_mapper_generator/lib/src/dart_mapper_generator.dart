@@ -83,6 +83,7 @@ class DartMapperGenerator extends GeneratorForAnnotation<Mapper> {
             mapperAnnotation: analyzingContext.mapperAnnotation,
             mapperClass: bindings.mapperClass,
             importAliases: importAliases,
+            library: element.library,
           ),
         ),
       ),

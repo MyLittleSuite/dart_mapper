@@ -67,8 +67,18 @@ Expression returnSwitch(
       b.statements.add(Code('}'));
     }));
 
-Expression builderClosure(List<(String, Expression)> expressions) {
-  Expression closure = CodeExpression(Code('(b) => b'));
+/// The closure updating a builder. Its parameter is `b`, unless one of the
+/// [reserved] names, which the [expressions] can refer to, is.
+Expression builderClosure(
+  List<(String, Expression)> expressions, {
+  Set<String> reserved = const {},
+}) {
+  final name = ['b', 'builder']
+          .where((candidate) => !reserved.contains(candidate))
+          .firstOrNull ??
+      Iterable.generate(reserved.length + 1, (index) => 'b$index')
+          .firstWhere((candidate) => !reserved.contains(candidate));
+  Expression closure = CodeExpression(Code('($name) => $name'));
   for (final (name, expression) in expressions) {
     closure = closure.cascade(name).assign(expression);
   }

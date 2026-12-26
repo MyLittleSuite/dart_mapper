@@ -273,6 +273,7 @@ class DefaultMappingCodeProcessor extends ComponentProcessor<Code> {
                 expressionMappingMethod: binding.expressionMappingMethod,
                 extraMappingMethod: binding.extraMappingMethod,
                 importAliases: context.importAliases,
+                library: context.library,
                 defaultValue: binding.defaultValue,
                 constant: binding.constant,
                 expression: binding.expression,

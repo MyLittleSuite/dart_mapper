@@ -32,7 +32,6 @@ import 'package:dart_mapper_generator/src/extensions/expression.dart';
 import 'package:dart_mapper_generator/src/extensions/mapping_method.dart';
 import 'package:dart_mapper_generator/src/factories/expression_factory.dart';
 import 'package:dart_mapper_generator/src/misc/map_expressions.dart';
-import 'package:dart_mapper_generator/src/misc/strings.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/field/map_entry_field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/bindable_mapping_method.dart';
@@ -691,7 +690,7 @@ class FromMapExpressionFactory extends ExpressionFactory {
   /// The class of the fast_immutable_collections collection [type], with
   /// the prefix of its import.
   Expression _ficReference(ExpressionContext context, DartType type) => refer(
-        chainDot([context.resolvePrefix(type), type.element?.name]),
+        context.resolveClass(type),
       );
 
   /// `raw as Iterable`, or `(raw as Iterable? ?? default)` when a default is given.

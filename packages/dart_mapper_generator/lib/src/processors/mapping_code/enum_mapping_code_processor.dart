@@ -90,6 +90,7 @@ class EnumMappingCodeProcessor extends ComponentProcessor<Code> {
             counterpartField: sourceField,
             currentMethod: method,
             importAliases: context.importAliases,
+            library: context.library,
           ),
         );
 
@@ -130,6 +131,7 @@ class EnumMappingCodeProcessor extends ComponentProcessor<Code> {
                     counterpartField: binding.target,
                     currentMethod: method,
                     importAliases: context.importAliases,
+                    library: context.library,
                   ),
                 );
                 final targetValue =
@@ -142,6 +144,7 @@ class EnumMappingCodeProcessor extends ComponentProcessor<Code> {
                               counterpartField: binding.source,
                               currentMethod: method,
                               importAliases: context.importAliases,
+                              library: context.library,
                             ),
                           );
 
