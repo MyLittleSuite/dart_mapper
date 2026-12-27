@@ -88,4 +88,6 @@ Both fields are required. If a profile can be missing, [choose a null policy](/g
 
 Run `dart run build_runner watch` in another terminal while editing. Change the annotation or model and let the builder update the generated file.
 
-Next, [map a DTO to a domain object](/guides/object-mapping) or [troubleshoot a failed build](/troubleshooting).
+When you move models into separate files, import every type the generated code needs in the mapper library. A generated part shares its parent library's imports.
+
+Next, [map a DTO to a domain object](/guides/object-mapping) or [convert a list of users](/guides/collections).

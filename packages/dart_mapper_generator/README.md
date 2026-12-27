@@ -44,12 +44,6 @@ dart pub add dev:build_runner dev:dart_mapper_generator
 
 Add `part 'user_mapper.g.dart';` to `user_mapper.dart` after the imports. The builder runs automatically with `dart run build_runner build`. During development, use `dart run build_runner watch` to rebuild on save.
 
-## 📦 Generate batch conversions in 1.2.0
-
-Add `List<User> fromMaps(List<Map<String, dynamic>> results);` to the mapper above. The generator calls `fromMap` for every item. Put field rules on the element method.
-
-[Collection methods](https://docs.page/MyLittleSuite/dart_mapper/guides/collections) · [Migration notes](https://docs.page/MyLittleSuite/dart_mapper/troubleshooting#upgrading-to-120)
-
 ## 🔧 Configure the builder
 
 For ordinary Dart classes you can skip `build.yaml`. To include a generation timestamp in the class documentation, add this optional setting to your project's `build.yaml`.
@@ -63,4 +57,4 @@ global_options:
 
 The default is `false`. If another builder generates your models, check the build order for [Freezed](https://docs.page/MyLittleSuite/dart_mapper/guides/freezed-support) or [Built Value](https://docs.page/MyLittleSuite/dart_mapper/guides/built-value-support).
 
-[📚 Guides](https://docs.page/MyLittleSuite/dart_mapper) · [🩺 Troubleshooting](https://docs.page/MyLittleSuite/dart_mapper/troubleshooting) · [📝 Changelog](https://github.com/MyLittleSuite/dart_mapper/blob/master/packages/dart_mapper_generator/CHANGELOG.md) · [📄 MIT license](https://github.com/MyLittleSuite/dart_mapper/blob/master/LICENSE)
+[📚 Guides](https://docs.page/MyLittleSuite/dart_mapper) · [📝 Changelog](https://github.com/MyLittleSuite/dart_mapper/blob/master/packages/dart_mapper_generator/CHANGELOG.md) · [📄 MIT license](https://github.com/MyLittleSuite/dart_mapper/blob/master/LICENSE)

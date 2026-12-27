@@ -20,8 +20,7 @@
       "pages": [
         { "title": "Overview", "href": "/" },
         { "title": "Your first mapper", "href": "/getting-started" },
-        { "title": "Map two classes", "href": "/guides/object-mapping" },
-        { "title": "Troubleshooting", "href": "/troubleshooting" }
+        { "title": "Map two classes", "href": "/guides/object-mapping" }
       ]
     },
     {

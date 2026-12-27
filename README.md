@@ -70,20 +70,6 @@ dart run lib/user_mapper.dart
 
 In a Flutter project, use `flutter pub add` for installation. Run `dart run build_runner watch` to regenerate as you edit.
 
-## 🎉 New in 1.2.0
-
-Need all the search results? Add one method to `UserMapper`. The generator applies `fromMap` to each item, including the nested name rule.
-
-```dart
-List<User> fromMaps(List<Map<String, dynamic>> results);
-```
-
-- 📚 [Map collections](https://docs.page/MyLittleSuite/dart_mapper/guides/collections) with a single method, or convert nested lists and map values inside a model.
-- 🧊 [Use Fast Immutable Collections](https://docs.page/MyLittleSuite/dart_mapper/guides/fast-immutable-collections) alongside Dart and built collections.
-- 🚦 [Reject invalid enum values](https://docs.page/MyLittleSuite/dart_mapper/guides/enum-mapping) with `ValueMapping.throwError` and your own message.
-
-[Upgrading to 1.2.0? Check the migration notes →](https://docs.page/MyLittleSuite/dart_mapper/troubleshooting#upgrading-to-120)
-
 ## 🧰 What else can I map?
 
 | I want to… | Start here |
@@ -94,7 +80,7 @@ List<User> fromMaps(List<Map<String, dynamic>> results);
 | 🔄 Read and write Firestore documents or decoded JSON | [Maps and nested keys](https://docs.page/MyLittleSuite/dart_mapper/guides/map-mapping) |
 | 🚦 Handle unfamiliar status codes or dispatch by type | [Enums](https://docs.page/MyLittleSuite/dart_mapper/guides/enum-mapping) · [Sealed classes and discriminators](https://docs.page/MyLittleSuite/dart_mapper/guides/subclass-mapping) |
 | 📦 Convert a page of results | [Collections](https://docs.page/MyLittleSuite/dart_mapper/guides/collections) · [Generic models](https://docs.page/MyLittleSuite/dart_mapper/guides/generics) |
-| 🧊 Keep models immutable | [Freezed](https://docs.page/MyLittleSuite/dart_mapper/guides/freezed-support) · [Built Value](https://docs.page/MyLittleSuite/dart_mapper/guides/built-value-support) |
+| 🧊 Keep models immutable | [Freezed](https://docs.page/MyLittleSuite/dart_mapper/guides/freezed-support) · [Built Value](https://docs.page/MyLittleSuite/dart_mapper/guides/built-value-support) · [Fast Immutable Collections](https://docs.page/MyLittleSuite/dart_mapper/guides/fast-immutable-collections) |
 
 ## 🧭 Around the repository
 
