@@ -1,79 +1,42 @@
 ---
-title: dart_mapper
-description: MapStruct-style object mapping for Dart. Define type-safe mappings declaratively and get generated implementations at compile time.
+title: "dart_mapper"
+description: "Generate plain Dart methods for converting objects, maps and collections."
 ---
 
-# dart_mapper
-
-MapStruct-style object mapping for Dart. Annotate abstract mapper classes and get generated implementations at compile time via `build_runner`.
-
-## Why dart_mapper?
-
-Writing boilerplate mapping code between DTOs, domain objects, and view models is tedious and error-prone. dart_mapper generates that code for you — with full type safety, null safety support, and zero runtime overhead.
-
-## Features
-
-- **Standard class mapping** — auto-matches fields by name, with renaming via `@Mapping`
-- **Freezed & Built Value** — first-class support for immutable object patterns
-- **Enum mapping** — value-by-value mapping with `@ValueMapping`, including fallback sentinels
-- **Multi-source mapping** — merge multiple source parameters into one target
-- **Dot notation** — access nested fields directly (`source: 'address.city'`)
-- **Expression mapping** — emit raw Dart expressions as field values
-- **Conditional mapping** — map conditionally with a boolean expression and fallback
-- **Subclass mapping** — polymorphic mapping using Dart 3 pattern matching
-- **Default values & constants** — `defaultValue` for null fallback, `constant` for fixed values
-- **Callable mapping** — delegate a field to a custom function
-- **Mapper methods as sources** — combine several fields through a mapper method, `qualifiedBy`, parameters as sources
-- **Map mapping** — convert classes to and from `Map<String, dynamic>` (Firestore, Realtime Database, JSON)
-- **Collections** — `List`, `Set`, `Map`, `BuiltList`, `BuiltSet`, `BuiltMap`
-- **Fast Immutable Collections** — `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet`, `ListMap` in standard, freezed and built_value classes
-- **Configuration inheritance** — reuse or invert `@Mapping` annotations across methods
-- **External mapper injection** — compose mappers with `@Mapper(uses: {...})`
-
-## Quick Example
+Keep API names out of your domain model. Declare the input and result types on an abstract class, describe the fields that differ, and let `build_runner` generate the implementation.
 
 ```dart
-// models.dart
-class UserDto {
-  final String firstName;
-  final String email;
-  UserDto(this.firstName, this.email);
-}
-
-class User {
-  final String name;
-  final String email;
-  User(this.name, this.email);
-}
-```
-
-```dart
-// user_mapper.dart
-import 'package:dart_mapper/dart_mapper.dart';
-part 'user_mapper.g.dart';
-
 @Mapper()
 abstract class UserMapper {
-  @Mapping(target: 'name', source: 'firstName')
-  User toUser(UserDto dto);
+  @Mapping(source: 'profile.display_name', target: 'name')
+  User fromMap(Map<String, dynamic> data);
+
+  @InheritInverseConfiguration()
+  Map<String, dynamic> toMap(User user);
 }
 ```
 
-```dart
-// user_mapper.g.dart (generated)
-class UserMapperImpl extends UserMapper {
-  UserMapperImpl();
+Read a nested profile as `user.name`, then write it back under `profile.display_name`. Fields such as `id` match by name. Both methods live in a generated Dart file you can open in your editor.
 
-  @override
-  User toUser(UserDto dto) {
-    return User(dto.firstName, dto.email);
-  }
-}
-```
+**[Run this example →](/getting-started)** · [Map two Dart classes](/guides/object-mapping) · [Browse example code](https://github.com/MyLittleSuite/dart_mapper/tree/master/example/lib)
 
-## Next Steps
+## Choose a guide
 
-- [Getting Started](/getting-started) — installation, setup, and your first mapper
-- [@Mapper reference](/annotations/mapper) — annotation parameters
-- [@Mapping reference](/annotations/mapping) — field-level mapping control
-- [Collections guide](/guides/collections) — `List`, `Set`, `Map`, [built collections](/guides/built-value-support) and [fast_immutable_collections](/guides/fast-immutable-collections)
+| What are you working on? | Where to start |
+| --- | --- |
+| A field moved, changed type or can be missing | [Nested paths](/guides/dot-notation), [defaults](/guides/defaults-and-constants) and [conditions](/guides/conditional-expressions) |
+| One view model needs several inputs | [Combine inputs](/guides/multi-source) or [compute a value](/guides/expressions) |
+| Several mappers need the same conversion | [Inject a mapper](/guides/mapper-methods) or [pass a function](/guides/callable-mapping) |
+| A document or decoded JSON response | [Map keys and values](/guides/map-mapping) and [dispatch by type](/guides/subclass-mapping) |
+| A page of results with status codes | [Collections](/guides/collections), [generic models](/guides/generics) and [enums](/guides/enum-mapping) |
+| Generated or immutable models | [Freezed](/guides/freezed-support), [Built Value](/guides/built-value-support) and [Fast Immutable Collections](/guides/fast-immutable-collections) |
+
+For a specific option, look up [`@Mapper`](/annotations/mapper) or [`@Mapping`](/annotations/mapping). If generation fails, start with [troubleshooting](/troubleshooting).
+
+## New in 1.2.0
+
+- Generate [collection methods](/guides/collections#collection-mapping-methods) from an element converter and map nested collections recursively.
+- Convert between Dart, built and [Fast Immutable Collections](/guides/fast-immutable-collections).
+- Reject [unexpected enum values](/guides/enum-mapping) with a custom error message.
+
+Upgrading an existing mapper? Check the [migration notes](/troubleshooting#upgrading-to-120) and the [generator changelog](https://github.com/MyLittleSuite/dart_mapper/blob/master/packages/dart_mapper_generator/CHANGELOG.md).

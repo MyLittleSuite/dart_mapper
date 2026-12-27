@@ -1,0 +1,52 @@
+---
+title: "Troubleshooting"
+description: "Find the cause of a missing generated part, a build error or a failed cast at runtime."
+---
+
+## No implementation after a build
+
+1. Run `dart run build_runner build` in the package that contains the mapper. Read the first generator error.
+2. Check that `dart_mapper_generator` and `build_runner` are dev dependencies of that package. Import `package:dart_mapper/dart_mapper.dart` and place `@Mapper()` on an abstract class.
+3. Match `part 'user_mapper.g.dart';` to `user_mapper.dart`. Import the source library from other files. The generated file belongs to that library.
+4. Instantiate `UserMapperImpl()` unless you changed [`implementationName`](/annotations/mapper). Supply the named dependencies for any [`uses` entries](/guides/mapper-methods).
+
+If the models are generated too, check the build order for [Freezed](/guides/freezed-support) or [Built Value](/guides/built-value-support).
+
+## A type is missing from the generated part
+
+A part shares its parent library's imports. If `order.dart` imports `address.dart`, importing only `order.dart` in the mapper may leave `Address` out of scope. Import `address.dart` in the mapper too. Check `show`, `hide` and prefixes.
+
+The generator reports missing types and suggests imports during the build.
+
+## Upgrading to 1.2.0
+
+- Supply collection defaults in the target type. When reading a `List<Role>` from a map, replace `defaultValue: "const ['admin']"` with `defaultValue: 'const [Role.admin]'`. For a `BuiltMap` field on a plain class, use `'BuiltMap()'` instead of `'const {}'`.
+- Choose either `ignore: true` or `expression` for a target, even across separate annotations.
+- Check [enum fallbacks](/annotations/value-mapping) in both directions. The generator now validates mappings to and from raw values too. Cover every enum value when writing integer codes.
+- Review same-type element converters. A method such as `String trim(String value)` now also runs on matching items and map values in class mappings.
+
+## Generation stops with an error
+
+| Error or symptom | What to check |
+| --- | --- |
+| `NoRelationFoundError` | Find the required target parameter. Check its spelling or add an explicit [field rule](/annotations/mapping). |
+| `TargetFieldRequiresNonOptionalSourceFieldError` | Choose a [default or nullable target](/guides/defaults-and-constants). A nullable link in a path counts too. |
+| `AmbiguousSourceFieldError` | Qualify the field with a parameter, such as [`user.id`](/guides/multi-source). |
+| `NoMatchingMappingMethodError` | Check argument order, nullability and return type against the listed candidates. |
+| `AmbiguousMappingMethodError` or `AmbiguousMapConverterError` | Pick the intended [converter with `qualifiedBy`](/guides/mapper-methods#qualifiedby). |
+| `UnknownQualifiedMethodError` | Check spelling and the mapper types in `uses`. |
+| `InvalidMappingCombinationError` | Check [incompatible options](/annotations/mapping) across all annotations on the target. |
+| `InvalidNestedTargetError` or `MapKeyPathConflictError` | Avoid mapping a [whole object and one of its children](/guides/dot-notation) together. |
+| `IncompatibleMapValueError` or `IncompatibleMapValueTypeError` | Compare the field and the [typed map value](/guides/map-mapping), including collection items. |
+| `FromMapTargetNotInstantiableError` | Provide a callable constructor or [dispatch to concrete classes](/guides/subclass-mapping). |
+| `NoSubclassMappingMethodError` | Declare a matching [delegate](/annotations/subclass-mapping) for every case. |
+
+## The build passes but a call fails
+
+Open the generated method and check the failing expression against the actual input.
+
+- A missing key or wrong value type can fail a [map cast](/guides/map-mapping). A default handles nulls but cannot repair a value of the wrong type.
+- A failed `!` means a [non-null assertion](/guides/defaults-and-constants) was wrong.
+- Unknown [enum values](/guides/enum-mapping) and [discriminators](/guides/subclass-mapping) need separate handling.
+
+If you still need help, [open an issue](https://github.com/MyLittleSuite/dart_mapper/issues/new) with a minimal mapper, the models, package versions and the first error.

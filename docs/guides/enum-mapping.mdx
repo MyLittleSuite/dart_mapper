@@ -1,214 +1,75 @@
 ---
-title: "Enum Mapping"
-description: Map between enum types, strings, and integers using @ValueMapping.
+title: "Enums"
+description: "Map enum names, external codes, nulls and unknown values in either direction."
 ---
 
-# Enum Mapping
+Start with names. For two enums, matching names map automatically. For a string, the generator uses the enum constant's name. Add [`@ValueMapping`](/annotations/value-mapping) where the API and your model disagree.
 
-`dart_mapper` can map between:
-- Two enum types
-- An enum type and a `String` (using the enum constant `.name`)
-- An enum type and an `int` (using `@ValueMapping` to declare the values)
-
-## Same-Name Enum to Enum
-
-When source and target enum constants share the same name, mapping just works with no configuration:
+## Rename a value and handle new ones
 
 ```dart
-enum OrderStatus { pending, confirmed, shipped }
-enum DisplayStatus { pending, confirmed, shipped }
+enum ApiStatus { pending, settled, disputed }
+enum Status { pending, paid, unknown }
 
 @Mapper()
 abstract class StatusMapper {
-  DisplayStatus toDisplay(OrderStatus source);
+  @ValueMapping(source: 'settled', target: 'paid')
+  @ValueMapping(source: ValueMapping.anyRemaining, target: 'unknown')
+  Status fromApi(ApiStatus status);
 }
 ```
 
-Generated:
+| Input | Output | Reason |
+| --- | --- | --- |
+| `ApiStatus.pending` | `Status.pending` | Same name |
+| `ApiStatus.settled` | `Status.paid` | Explicit rule |
+| `ApiStatus.disputed` | `Status.unknown` | Fallback |
+
+## Read a nullable string
+
+Choose whether a missing value and an unfamiliar one mean the same thing. Here a missing value becomes `Status.pending`, while an unfamiliar string becomes null.
 
 ```dart
-@override
-DisplayStatus toDisplay(OrderStatus source) {
-  return switch (source) {
-    OrderStatus.pending => DisplayStatus.pending,
-    OrderStatus.confirmed => DisplayStatus.confirmed,
-    OrderStatus.shipped => DisplayStatus.shipped,
-  };
-}
+@ValueMapping(source: ValueMapping.nullValue, target: 'pending')
+@ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
+Status? parse(String? value);
 ```
 
-## Renamed Enum Values
+For example, `parse('paid')` returns `Status.paid` and `parse('archived')` returns null. To preserve unknown values as an enum case, use `anyRemaining` with a named target instead.
 
-Use `@ValueMapping` to map source constants to differently-named target constants:
+## Reject a value
+
+An app might display `Status.unknown` but never send it back to the API. Reject it explicitly during export.
 
 ```dart
-enum OrderStatus { pending, confirmed, shipped, cancelled }
-enum DisplayStatus { waiting, approved, inTransit, rejected }
-
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(source: 'pending', target: 'waiting')
-  @ValueMapping(source: 'confirmed', target: 'approved')
-  @ValueMapping(source: 'shipped', target: 'inTransit')
-  @ValueMapping(source: 'cancelled', target: 'rejected')
-  DisplayStatus toDisplay(OrderStatus source);
-}
+@ValueMapping(
+  source: 'unknown',
+  target: ValueMapping.throwError,
+  errorMessage: 'Cannot send an unknown payment status',
+)
+String encode(Status status);
 ```
 
-## Default Fallback with `ValueMapping.anyRemaining`
+`encode(Status.paid)` returns `'paid'`. `encode(Status.unknown)` throws an `ArgumentError`. All enum values have a string name, so a catch-all rule alone would never reject that case.
 
-Map all unmatched source constants to a single target constant:
+## Use integer codes
 
-```dart
-enum ExtendedColor { red, green, blue, yellow }
-enum PrimaryColor { red, green, blue }
-
-@Mapper()
-abstract class ColorMapper {
-  @ValueMapping(source: ValueMapping.anyRemaining, target: 'blue')
-  PrimaryColor toPrimary(ExtendedColor source);
-}
-```
-
-All `ExtendedColor` values that don't share a name with a `PrimaryColor` constant (i.e., `yellow`) map to `PrimaryColor.blue`.
-
-## Null Fallback with `ValueMapping.anyUnmapped`
-
-Map unmatched source constants to `null` (only for nullable return types):
+The annotation takes strings, even for numeric codes. The method signature determines whether `'1'` represents an integer or text.
 
 ```dart
-@Mapper()
-abstract class ColorMapper {
-  @ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
-  PrimaryColor? toPrimaryOrNull(ExtendedColor source);
-}
-```
+enum Priority { normal, urgent }
 
-## Null Source Handling with `ValueMapping.nullValue`
-
-Use `ValueMapping.nullValue` to handle `null` input values when the source is nullable:
-
-```dart
-@Mapper()
-abstract class ColorMapper {
-  @ValueMapping(source: ValueMapping.nullValue, target: 'blue')
-  PrimaryColor toPrimaryFromNullable(ExtendedColor? source);
-}
-```
-
-When `source` is `null`, the mapper returns `PrimaryColor.blue`.
-
-## Throwing an Error with `ValueMapping.throwError`
-
-Use `ValueMapping.throwError` as the target of a value that must never be mapped, for example one that only exists inside the app:
-
-```dart
-enum Status { paid, pending, unknown }
-
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
-  String? toRaw(Status? status);
-}
-```
-
-Generated:
-
-```dart
-@override
-String? toRaw([Status? status]) {
-  return switch (status) {
-    null => null,
-    Status.paid => 'paid',
-    Status.pending => 'pending',
-    Status.unknown => throw ArgumentError(
-      'Unknown value for enum Status: {$status}',
-    ),
-    // ignore:unreachable_switch_case
-    _ => null,
-  };
-}
-```
-
-It works in every direction (enum to enum, enum to `String` or `int`, and back) and with every source. This mapper rejects `null` and any string that is not a `Status`, with custom messages:
-
-```dart
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(
-    source: ValueMapping.nullValue,
-    target: ValueMapping.throwError,
-    errorMessage: 'The status is missing',
-  )
-  @ValueMapping(
-    source: ValueMapping.anyRemaining,
-    target: ValueMapping.throwError,
-    errorMessage: 'Not a valid status',
-  )
-  Status? fromRaw(String? raw);
-}
-```
-
-`anyRemaining` and `anyUnmapped` only apply to values without a `@ValueMapping` and without a matching name. When mapping an enum to a `String` every value matches by name, so they never apply: list each value that must throw.
-
-`@InheritConfiguration` copies `@Mapping` annotations only: repeat the `@ValueMapping`s on each enum method.
-
-## Enum to String
-
-Map an enum to its string name automatically — no annotations needed:
-
-```dart
-@Mapper()
-abstract class OrderMapper {
-  String orderStatusToString(OrderStatus source);
-}
-```
-
-Generated: `return source.name;`
-
-## String to Enum
-
-Map a string back to an enum constant by matching on `.name`:
-
-```dart
-@Mapper()
-abstract class OrderMapper {
-  OrderStatus stringToOrderStatus(String source);
-}
-```
-
-Generated: uses a switch expression matching each string literal to the corresponding `OrderStatus` constant.
-
-## Enum to Int
-
-Use `@ValueMapping` to specify numeric values for enum-to-int mapping:
-
-```dart
 @Mapper()
 abstract class PriorityMapper {
-  @ValueMapping(source: 'low', target: '1')
-  @ValueMapping(source: 'medium', target: '2')
-  @ValueMapping(source: 'high', target: '3')
-  int priorityToInt(Priority source);
+  @ValueMapping(source: 'normal', target: '0')
+  @ValueMapping(source: 'urgent', target: '1')
+  int encode(Priority value);
+
+  @ValueMapping(source: '0', target: 'normal')
+  @ValueMapping(source: '1', target: 'urgent')
+  @ValueMapping(source: ValueMapping.anyRemaining, target: ValueMapping.throwError)
+  Priority decode(int code);
 }
 ```
 
-Every enum value needs a `@ValueMapping`, or a fallback with `ValueMapping.anyRemaining` / `ValueMapping.anyUnmapped`; otherwise the build fails.
-
-## Int to Enum
-
-Use `@ValueMapping` to map integer values back to enum constants:
-
-```dart
-@Mapper()
-abstract class PriorityMapper {
-  @ValueMapping(target: 'low', source: '1')
-  @ValueMapping(target: 'medium', source: '2')
-  @ValueMapping(target: 'high', source: '3')
-  Priority intToPriority(int source);
-}
-```
-
-## See Also
-
-- [@ValueMapping annotation reference](/annotations/value-mapping)
+Define both directions explicitly. Configuration inheritance does not copy `@ValueMapping`. See the [reference](/annotations/value-mapping) for validation rules and [maps](/guides/map-mapping) for enum fields in documents.

@@ -1,122 +1,33 @@
 ---
-title: "Expressions"
-description: Emit verbatim Dart expressions as target field values.
+title: "Inline expressions"
+description: "Compute a field with Dart code using one or more mapper parameters."
 ---
 
-# Expressions
-
-The `expression:` parameter on `@Mapping` lets you write an arbitrary Dart expression that the generator emits verbatim as the target field value. Use this for transformations that aren't expressible through direct field mapping.
-
-## Basic Expression
-
-Reference the source parameter — for single-source methods the variable is named `source`:
+Use `expression` for a short calculation. Refer to the parameters by their declared names. The generated method will contain that Dart code.
 
 ```dart
-class PersonInput {
-  final String firstName;
-  final String lastName;
-  final int score;
-  const PersonInput({required this.firstName, required this.lastName, required this.score});
-}
-
-class PersonOutput {
-  final String fullName;
-  final String scoreLabel;
-  const PersonOutput({required this.fullName, required this.scoreLabel});
-}
-
 @Mapper()
-abstract class PersonMapper {
-  @Mapping(
-    target: 'fullName',
-    expression: r'${source.firstName} ${source.lastName}',
-  )
-  @Mapping(
-    target: 'scoreLabel',
-    expression: 'source.score.toString()',
-  )
-  PersonOutput toOutput(PersonInput source);
+abstract class InvoiceMapper {
+  @Mapping(target: 'total', expression: 'line.price * line.quantity')
+  InvoiceRow toRow(LineItem line);
 }
 ```
 
-Generated:
+Here the generated argument is `total: line.price * line.quantity`. Dart checks the expression when it analyzes the generated file. Import any types or helpers the expression uses in the mapper library.
+
+## Interpolate a string
+
+Use a raw Dart string so interpolation reaches the generator. It wraps the interpolated text in a string literal in the generated code.
 
 ```dart
-@override
-PersonOutput toOutput(PersonInput source) {
-  return PersonOutput(
-    fullName: '${source.firstName} ${source.lastName}',
-    scoreLabel: source.score.toString(),
-  );
-}
+@Mapping(target: 'label', expression: r'${user.name} at ${company.name}')
+EmployeeLabel toLabel(User user, Company company);
 ```
 
-## String Interpolation
+For `user.name == 'Ada'` and `company.name == 'Acme'`, the label is `Ada at Acme`. See the [interpolation examples](https://github.com/MyLittleSuite/dart_mapper/tree/master/example/lib/expression).
 
-Raw string literals (`r'...'`) are recommended when using `${}` syntax to avoid Dart's own string interpolation from expanding variables at annotation parse time:
+## Return the final value
 
-```dart
-@Mapping(
-  target: 'display',
-  expression: r'${source.firstName.toUpperCase()} — ${source.score}',
-)
-PersonOutput toOutput(PersonInput source);
-```
+An expression supplies the complete value, including any null handling. For example, `expression: 'const [7]'` supplies the final list with no element conversion. For a Built Value target the generator adapts the result to the builder where needed.
 
-## Multi-Source Expressions
-
-For multi-source methods, variable names match the declared parameter names:
-
-```dart
-class UserInfo { final String name; const UserInfo({required this.name}); }
-class CompanyInfo { final String name; const CompanyInfo({required this.name}); }
-class CombinedOutput { final String combined; const CombinedOutput({required this.combined}); }
-
-@Mapper()
-abstract class CombinedMapper {
-  @Mapping(
-    target: 'combined',
-    expression: r'${user.name} @ ${company.name}',
-  )
-  CombinedOutput toOutput(UserInfo user, CompanyInfo company);
-}
-```
-
-Generated:
-
-```dart
-@override
-CombinedOutput toOutput(UserInfo user, CompanyInfo company) {
-  return CombinedOutput(combined: '${user.name} @ ${company.name}');
-}
-```
-
-## Collections and Built Value Targets
-
-In class-to-class mappings the expression supplies the final value, even when the source has no matching property. Collection elements bypass automatic conversion. For a Built Value target, return the declared property type. The generator calls `toBuilder()` when assigning a built collection or a nested Built Value object to its builder setter.
-
-```dart
-@Mapping(target: 'total', expression: 'order.quantity * 100')
-@Mapping(target: 'codes', expression: 'BuiltList<int>([7])')
-OrderDto toDto(Order order);
-```
-
-## Mutual Exclusion Rules
-
-`expression:` cannot be combined with these parameters — the generator produces a build error if you attempt it:
-
-| Forbidden Combination | Reason |
-|-----------------------|--------|
-| `expression` + `ignore: true` | An ignored field cannot receive an expression value |
-| `expression` + `source` | Expression already defines the source access |
-| `expression` + `constant` | Both provide the target value |
-| `expression` + `defaultValue` | Both provide the target value |
-| `expression` + `callable` | Both compute the value |
-
-For transformations that need a null fallback, use `conditionExpression:` instead.
-
-## See Also
-
-- [Conditional Expressions guide](/guides/conditional-expressions) — boolean conditions with fallback
-- [Callable Mapping guide](/guides/callable-mapping) — function-reference alternative
-- [@Mapping annotation reference](/annotations/mapping)
+Do not combine `expression` with `source`, `defaultValue`, `constant`, `callable`, `qualifiedBy` or `ignore: true`. For reusable logic, choose a [function](/guides/callable-mapping) or [mapper method](/guides/mapper-methods).

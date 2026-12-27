@@ -1,25 +1,66 @@
 {
   "$schema": "https://docs.page/schema.json",
   "name": "dart_mapper",
-  "description": "MapStruct-style object mapping for Dart",
+  "description": "Generate Dart code to map between models, API payloads and view models.",
   "theme": {
     "primary": "#0175C2"
   },
   "header": {
     "showName": true,
     "showThemeToggle": true,
-    "showGitHubCard": true
+    "showGitHubCard": true,
+    "links": [
+      { "title": "Examples", "href": "https://github.com/MyLittleSuite/dart_mapper/tree/master/example" },
+      { "title": "pub.dev", "href": "https://pub.dev/packages/dart_mapper", "cta": true }
+    ]
   },
   "sidebar": [
     {
-      "group": "Getting Started",
+      "group": "Start here",
       "pages": [
-        { "title": "Introduction", "href": "/" },
-        { "title": "Getting Started", "href": "/getting-started" }
+        { "title": "Overview", "href": "/" },
+        { "title": "Your first mapper", "href": "/getting-started" },
+        { "title": "Map two classes", "href": "/guides/object-mapping" },
+        { "title": "Troubleshooting", "href": "/troubleshooting" }
       ]
     },
     {
-      "group": "Annotations",
+      "group": "Field mapping",
+      "pages": [
+        { "title": "Nested paths", "href": "/guides/dot-notation" },
+        { "title": "Nulls, defaults and constants", "href": "/guides/defaults-and-constants" },
+        { "title": "Conditions", "href": "/guides/conditional-expressions" },
+        { "title": "Multiple inputs", "href": "/guides/multi-source" }
+      ]
+    },
+    {
+      "group": "Custom conversions",
+      "pages": [
+        { "title": "Mapper methods and injection", "href": "/guides/mapper-methods" },
+        { "title": "Top-level functions", "href": "/guides/callable-mapping" },
+        { "title": "Inline expressions", "href": "/guides/expressions" }
+      ]
+    },
+    {
+      "group": "Data types",
+      "pages": [
+        { "title": "Maps and API payloads", "href": "/guides/map-mapping" },
+        { "title": "Collections", "href": "/guides/collections" },
+        { "title": "Generic models", "href": "/guides/generics" },
+        { "title": "Enums", "href": "/guides/enum-mapping" },
+        { "title": "Subclasses and discriminators", "href": "/guides/subclass-mapping" }
+      ]
+    },
+    {
+      "group": "Integrations",
+      "pages": [
+        { "title": "Freezed", "href": "/guides/freezed-support" },
+        { "title": "Built Value", "href": "/guides/built-value-support" },
+        { "title": "Fast Immutable Collections", "href": "/guides/fast-immutable-collections" }
+      ]
+    },
+    {
+      "group": "Annotation reference",
       "pages": [
         { "title": "@Mapper", "href": "/annotations/mapper" },
         { "title": "@Mapping", "href": "/annotations/mapping" },
@@ -28,26 +69,6 @@
         { "title": "@DiscriminatorKey", "href": "/annotations/discriminator-key" },
         { "title": "@InheritConfiguration", "href": "/annotations/inherit-configuration" },
         { "title": "@InheritInverseConfiguration", "href": "/annotations/inherit-inverse-configuration" }
-      ]
-    },
-    {
-      "group": "Feature Guides",
-      "pages": [
-        { "title": "Enum Mapping", "href": "/guides/enum-mapping" },
-        { "title": "Multi-Source Mapping", "href": "/guides/multi-source" },
-        { "title": "Dot Notation", "href": "/guides/dot-notation" },
-        { "title": "Expressions", "href": "/guides/expressions" },
-        { "title": "Conditional Expressions", "href": "/guides/conditional-expressions" },
-        { "title": "Subclass Mapping", "href": "/guides/subclass-mapping" },
-        { "title": "Defaults & Constants", "href": "/guides/defaults-and-constants" },
-        { "title": "Callable Mapping", "href": "/guides/callable-mapping" },
-        { "title": "Mapper Methods as Sources", "href": "/guides/mapper-methods" },
-        { "title": "Freezed Support", "href": "/guides/freezed-support" },
-        { "title": "Built Value Support", "href": "/guides/built-value-support" },
-        { "title": "Fast Immutable Collections Support", "href": "/guides/fast-immutable-collections" },
-        { "title": "Collections", "href": "/guides/collections" },
-        { "title": "Map Mapping", "href": "/guides/map-mapping" },
-        { "title": "Generic Mapping", "href": "/guides/generics" }
       ]
     }
   ]

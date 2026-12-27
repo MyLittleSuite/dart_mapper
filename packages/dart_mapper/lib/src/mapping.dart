@@ -23,36 +23,42 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-/// A function that takes a source object and returns a mapped value.
+/// A function that converts one or more selected values into a target value.
 typedef MappingCallable = Function;
 
+/// Configures one target field or map key on a mapper method.
 class Mapping {
+  /// A field, parameter or path such as `'address.city'`. Separate multiple
+  /// arguments to a function or mapper method with commas.
   final String? source;
+
+  /// The destination field, key or nested path.
   final String target;
+
+  /// Skips this target, for example to keep an optional constructor default.
   final bool ignore;
 
-  /// When true, forces the target field to be non-null during mapping,
-  /// even if the source field is nullable.
+  /// Asserts that a nullable source value is present. Can fail at runtime.
   final bool forceNonNull;
 
-  /// A function that takes the source object and returns a mapped value.
-  /// This parameter delegates you to write the mapping logic manually.
+  /// A top-level function that receives the selected values in [source] order.
+  /// If [source] is omitted, the function receives the matching field value.
   final MappingCallable? callable;
 
-  /// A default value to use when the source field is null or absent.
-  /// Must be a valid Dart expression string (e.g., "'default'", "0", "false").
+  /// Fallback for null or a missing key. For a String field use plain text,
+  /// such as `'Guest'`. Otherwise supply Dart code of the target type,
+  /// such as `'0'` or `'const [Role.guest]'`.
   final String? defaultValue;
 
-  /// A constant expression to use as the target field value.
-  /// Must be a valid Dart constant expression string (e.g., "'constant'", "42").
-  /// Cannot be combined with source, defaultValue, or callable.
+  /// A fixed value independent of the source. Use plain text for String
+  /// fields and Dart code for other types. For a new key in a dynamic map,
+  /// include quotes for a string literal, as in `constant: "'profile'"`.
   final String? constant;
 
-  /// A raw Dart expression emitted verbatim as the target field value.
-  /// The expression has access to source method parameters by their declared names.
-  /// Single-source: use `source`. Multi-source: use parameter names as declared.
-  /// Cannot be combined with source, defaultValue, constant, callable,
-  /// qualifiedBy, or ignore: true.
+  /// A Dart expression that supplies the final value. Reference parameters
+  /// by their declared names, as in `expression: 'line.price * line.quantity'`.
+  /// Cannot be combined with [source], [defaultValue], [constant], [callable],
+  /// [qualifiedBy] or `ignore: true`.
   final String? expression;
 
   /// A raw Dart boolean expression. When true, the field is mapped normally.

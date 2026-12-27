@@ -37,8 +37,8 @@ class UserEntity {
   const UserEntity({required this.fullName, required this.emailAddress});
 }
 
-// Mapper definition — run `dart run build_runner build` to generate the
-// concrete implementation (_$UserMapperImpl).
+// In your app, add part 'user_mapper.g.dart'; after the imports in
+// user_mapper.dart and run `dart run build_runner build` to generate UserMapperImpl.
 @Mapper()
 abstract class UserMapper {
   @Mapping(target: 'fullName', source: 'name')
@@ -49,7 +49,7 @@ abstract class UserMapper {
 void main() {
   // dart_mapper generates implementations at compile time via build_runner.
   // After running `dart run build_runner build`, use:
-  //   final mapper = UserMapper();
+  //   final mapper = UserMapperImpl();
   //   final entity = mapper.toEntity(UserDto(name: 'Alice', email: 'alice@example.com'));
   print('dart_mapper example — see README for full usage.');
 }

@@ -1,13 +1,9 @@
 ---
 title: "@Mapper"
-description: Marks an abstract class for dart_mapper code generation.
+description: "Declare a mapper, customize its implementation name and supply dependencies."
 ---
 
-# @Mapper
-
-Marks an abstract class for code generation. dart_mapper generates a concrete implementation class containing all declared mapping methods.
-
-## Signature
+Place `@Mapper()` on an abstract class. Declare the mapping methods as abstract methods and include the matching `.g.dart` part in the library. Each annotated class gets a concrete subclass. Several mappers in one file share the generated part.
 
 ```dart
 const Mapper({
@@ -16,102 +12,36 @@ const Mapper({
 })
 ```
 
-## Parameters
+| Option | Meaning |
+| --- | --- |
+| `implementationName` | The generated class name. The generator replaces `<CLASS_NAME>` with the annotated class name. |
+| `uses` | A set of mapper or converter types to inject through required named constructor arguments. Defaults to `null`. |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `implementationName` | `String` | `'<CLASS_NAME>Impl'` | The name for the generated implementation class. Use `<CLASS_NAME>` as a placeholder for the annotated class name. |
-| `uses` | `Set<Object>?` | `null` | A set of external mapper types to inject. The generated class will accept these as constructor parameters and delegate to them for nested object conversion. |
-
-## Basic Usage
+## Custom implementation name
 
 ```dart
-import 'package:dart_mapper/dart_mapper.dart';
-part 'user_mapper.g.dart';
-
-@Mapper()
+@Mapper(implementationName: 'Generated<CLASS_NAME>')
 abstract class UserMapper {
-  UserDto toDto(User user);
-  User fromDto(UserDto dto);
+  User toUser(UserDto dto);
 }
 ```
 
-The `part` directive is required. The generator writes the implementation into the `.g.dart` file.
+Instantiate `GeneratedUserMapper()`. With the default template the name would be `UserMapperImpl`.
 
-## Custom Implementation Name
-
-Use `implementationName` to override the default `<ClassName>Impl` naming:
-
-```dart
-@Mapper(implementationName: 'UserMapperImpl')
-abstract class UserMapper {
-  UserDto toDto(User user);
-}
-```
-
-The `<CLASS_NAME>` token is replaced with the annotated class name at generation time:
-
-```dart
-// Generates: class UserMapperTypeMapper extends UserMapper
-@Mapper(implementationName: '<CLASS_NAME>TypeMapper')
-abstract class UserMapper { ... }
-```
-
-`<CLASS_NAME>` resolves to the annotated class name (`UserMapper`), so the generated class is `UserMapperTypeMapper`.
-
-## External Mapper Injection
-
-Use `uses` to compose mappers. The generator injects the listed mappers as required constructor parameters:
+## External mapper injection
 
 ```dart
 @Mapper()
 abstract class AddressMapper {
-  AddressDto toDto(Address address);
+  Address toAddress(AddressDto dto);
 }
 
-// UserMapper delegates nested Address conversion to AddressMapper
 @Mapper(uses: {AddressMapper})
 abstract class UserMapper {
-  UserDto toDto(User user);
+  User toUser(UserDto dto);
 }
 ```
 
-Generated:
+Construct `UserMapperImpl(addressMapper: AddressMapperImpl())`. When a matching address conversion is needed, the generated method delegates to that instance. Plain converter classes also work for [document values](/guides/map-mapping).
 
-```dart
-class UserMapperImpl extends UserMapper {
-  UserMapperImpl({required this.addressMapper});
-
-  final AddressMapper addressMapper;
-
-  @override
-  UserDto toDto(User user) {
-    return UserDto(
-      user.name,
-      addressMapper.toDto(user.address),
-    );
-  }
-}
-```
-
-Instantiate with dependency injection or manually:
-
-```dart
-final addressMapper = AddressMapperImpl();
-final userMapper = UserMapperImpl(addressMapper: addressMapper);
-```
-
-## Converters for Map Mapping
-
-`uses` also accepts plain converter classes for Map mappings, such as one with `int toMillis(DateTime d)` and `DateTime fromMillis(int ms)`. They are matched by field type, and the generated implementation receives them as required constructor parameters (`const RealtimeMapperImpl({required this.dateTimeMillisConverter})`). See the [Map Mapping guide](/guides/map-mapping).
-
-## Requirements
-
-- The annotated class must be `abstract`.
-- The file must include `part '<filename>.g.dart';`.
-- The generator creates one `.g.dart` file per source file containing `@Mapper`.
-
-## See Also
-
-- [@Mapping](/annotations/mapping) — field-level mapping control
-- [External Mapper Injection guide](/guides/callable-mapping)
+See [mapper methods and injection](/guides/mapper-methods) for selection rules or [your first mapper](/getting-started) for a complete file.

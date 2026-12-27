@@ -1,13 +1,9 @@
 ---
 title: "@SubclassMapping"
-description: Routes subclass source values to subclass target types, or Map discriminator values to subclasses, in a class hierarchy.
+description: "Declare one case in a type switch or a discriminator-based document mapping."
 ---
 
-# @SubclassMapping
-
-Instructs `dart_mapper` to dispatch the mapping to a different target subtype depending on the runtime type of the source. Apply one `@SubclassMapping` per source subclass.
-
-## Signature
+Stack one annotation per case on the method that accepts or returns the base type. Each case must have a matching delegate method on the mapper.
 
 ```dart
 const SubclassMapping({
@@ -17,106 +13,31 @@ const SubclassMapping({
 })
 ```
 
-## Parameters
+## Required arguments by direction
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `source` | `Type?` | The source subclass type to match at runtime. Required for class → class and class → Map; omitted when the source is a `Map`. |
-| `target` | `Type?` | The target subclass type to produce for the matched source. Required for class → class and Map → class; omitted when the target is a `Map`. |
-| `discriminatorValue` | `Object?` | The value identifying the subclass in the `Map`. Required when one side is a `Map` (together with [`@DiscriminatorKey`](/annotations/discriminator-key)), forbidden for class → class. |
+| Direction | Supply | Omit |
+| --- | --- | --- |
+| Class to class | `source` and `target` | `discriminatorValue` |
+| Map to class | `target` and `discriminatorValue` | `source` |
+| Class to map | `source` and `discriminatorValue` | `target` |
 
-## Usage
-
-Define the source and target sealed class hierarchies, then annotate the mapping method:
+When one side is a map, declare [`@DiscriminatorKey`](/annotations/discriminator-key) on the same method. For class-to-class mapping, the generator switches on the runtime type.
 
 ```dart
-// Source hierarchy
-sealed class Shape {}
-class Circle extends Shape { final double radius; Circle(this.radius); }
-class Rectangle extends Shape { final double width, height; Rectangle(this.width, this.height); }
+@SubclassMapping(source: Article, target: ArticleDto)
+@SubclassMapping(source: Video, target: VideoDto)
+MediaContentDto toDto(MediaContent source);
 
-// Target hierarchy
-sealed class ShapeDto {}
-class CircleDto extends ShapeDto { final double radius; CircleDto(this.radius); }
-class RectangleDto extends ShapeDto { final double width, height; RectangleDto(this.width, this.height); }
-
-@Mapper()
-abstract class ShapeMapper {
-  @SubclassMapping(source: Circle, target: CircleDto)
-  @SubclassMapping(source: Rectangle, target: RectangleDto)
-  ShapeDto toDto(Shape shape);
-}
+ArticleDto toArticleDto(Article source);
+VideoDto toVideoDto(Video source);
 ```
 
-The generated code uses a Dart 3 switch expression to dispatch:
+## Delegate signatures
 
-```dart
-// Generated
-@override
-ShapeDto toDto(Shape shape) {
-  return switch (shape) {
-    Circle c => _circleToCircleDto(c),
-    Rectangle r => _rectangleToRectangleDto(r),
-  };
-}
-```
+- **Class to class** — take the concrete source type and return its corresponding target type.
+- **Map to class** — accept the same positional arguments as the dispatch method, including a compatible map. Return the selected subtype. A nullable return requires a nullable dispatch result.
+- **Class to map** — take the concrete subtype and return a map assignable to the dispatch method's result.
 
-## Requirements
+A missing delegate causes `NoSubclassMappingMethodError`. Each abstract delegate gets its own generated implementation. Apply [`@Mapping`](/annotations/mapping) to the delegate for field changes.
 
-- Each `source` type listed must be a concrete subtype of the method's source parameter type.
-- Each `target` type listed must be a concrete subtype of the method's return type.
-- For class → class dispatch, the mapping methods for the subclass pairs are generated automatically by the mapper. You do not have to declare them. [Map dispatch](#map--class-hierarchy) is different: its delegates must be declared.
-- The parent mapping method (`toDto(Shape shape)`) must be **abstract** — the generator overwrites it completely.
-
-## Field-Level Customization
-
-To customize field mappings for a specific subclass pair, declare an explicit mapping method for it:
-
-```dart
-@Mapper()
-abstract class ShapeMapper {
-  @SubclassMapping(source: Circle, target: CircleDto)
-  @SubclassMapping(source: Rectangle, target: RectangleDto)
-  ShapeDto toDto(Shape shape);
-
-  @Mapping(target: 'r', source: 'radius')
-  CircleDto circleToDto(Circle circle);
-}
-```
-
-When an explicit method for a subclass pair exists the generator uses it; otherwise it auto-generates one.
-
-## Map ↔ Class Hierarchy
-
-When one side of the method is a `Map`, the subclass is selected by a discriminator entry in the map. Declare the key once with [`@DiscriminatorKey`](/annotations/discriminator-key) and the value on each `@SubclassMapping`. The side that is a `Map` is omitted:
-
-| Direction | Parameters |
-|-----------|------------|
-| class → class | `source` and `target`, no `discriminatorValue` |
-| Map → class | `target` and `discriminatorValue` |
-| class → Map | `source` and `discriminatorValue` |
-
-```dart
-@DiscriminatorKey('type')
-@SubclassMapping(target: Circle, discriminatorValue: 'circle')
-@SubclassMapping(target: Rect, discriminatorValue: 'rect')
-Shape fromMap(Map<String, dynamic> map);
-
-@InheritInverseConfiguration()
-Map<String, dynamic> toMap(Shape shape);
-
-// Delegates, required for Map dispatch
-Circle toCircle(Map<String, dynamic> map);
-Rect toRect(Map<String, dynamic> map);
-Map<String, dynamic> fromCircle(Circle circle);
-Map<String, dynamic> fromRect(Rect rect);
-```
-
-Unlike class → class, Map dispatch does not generate the per-subclass methods: you must declare one delegate for each subclass, otherwise generation fails with `NoSubclassMappingMethodError`.
-
-Supported values are `String`, `int`, `double`, `num`, `bool` and Dart enum constants (stored by name). All values of a method must have the same type and be unique. A missing, misplaced or invalid parameter is a compile-time error.
-
-## See Also
-
-- [Subclass Mapping guide](/guides/subclass-mapping) — full walkthrough with sealed classes
-- [@DiscriminatorKey](/annotations/discriminator-key)
+See [subclasses and discriminators](/guides/subclass-mapping) for complete examples, inverse configuration and unknown subtypes.

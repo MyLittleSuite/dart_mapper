@@ -1,146 +1,91 @@
 ---
-title: Getting Started
-description: Install dart_mapper, configure build_runner, and write your first mapper.
+title: "Your first mapper"
+description: "Install dart_mapper and run a complete example that reads and writes a nested map."
 ---
 
-# Getting Started
+Your API sends a user ID and a nested profile. Your app needs just an `id` and a `name`. Build both conversions in one file.
 
-## Installation
+## 1. Install the packages
 
-Add dart_mapper to your `pubspec.yaml`:
+Run these commands in the directory containing your `pubspec.yaml`.
 
-```yaml
-dependencies:
-  dart_mapper: ^1.1.2
-
-dev_dependencies:
-  build_runner: ^2.4.8
-  dart_mapper_generator: ^1.1.2
+```sh
+dart pub add dart_mapper
+dart pub add dev:build_runner dev:dart_mapper_generator
 ```
 
-Run `dart pub get` to fetch packages.
+For Flutter, replace `dart pub add` with `flutter pub add`. Your app imports [dart_mapper](https://pub.dev/packages/dart_mapper). The [generator](https://pub.dev/packages/dart_mapper_generator) and `build_runner` are development dependencies. A plain Dart model needs no build configuration.
 
-## Your First Mapper
+## 2. Create the mapper
 
-### 1. Define your models
-
-```dart
-class AddressDto {
-  final String street;
-  final String city;
-  AddressDto(this.street, this.city);
-}
-
-class Address {
-  final String street;
-  final String city;
-  Address(this.street, this.city);
-}
-```
-
-### 2. Create the mapper
-
-Create a file (e.g., `address_mapper.dart`) with an abstract mapper class:
+Save this complete example as `lib/user_mapper.dart`. The name in `part` must match the source filename with `.g.dart` in place of `.dart`.
 
 ```dart
 import 'package:dart_mapper/dart_mapper.dart';
 
-part 'address_mapper.g.dart';
+part 'user_mapper.g.dart';
 
-@Mapper()
-abstract class AddressMapper {
-  Address toAddress(AddressDto dto);
-  AddressDto toDto(Address address);
-}
-```
-
-The `part` directive links the generated file. The abstract methods declare the mapping contract — dart_mapper generates the implementations.
-
-### 3. Run the generator
-
-```bash
-dart run build_runner build --delete-conflicting-outputs
-```
-
-This generates `address_mapper.g.dart` in the same directory.
-
-### 4. Use the generated mapper
-
-```dart
-final mapper = AddressMapperImpl();
-
-final address = mapper.toAddress(AddressDto('123 Main St', 'Springfield'));
-final dto = mapper.toDto(address);
-```
-
-### Import the types of nested objects
-
-The generated code is a `part` of the mapper file, so it only sees what that file imports. When it names a type declared elsewhere, such as the class of a nested object, import its library in the mapper file, even if only the models use it. Otherwise the build fails and lists the imports to add:
-
-```
-The code generated for 'OrderMapper' uses types that are not visible from the file of the mapper 'order_mapper.dart': 'Address', 'AddressDto'.
-Fix: Add to 'order_mapper.dart' (and do not hide the types):
-import 'address.dart';
-```
-
-## Field Renaming
-
-When source and target field names differ, use `@Mapping`:
-
-```dart
-class PersonDto {
-  final String firstName;
-  PersonDto(this.firstName);
-}
-
-class Person {
+class User {
+  final int id;
   final String name;
-  Person(this.name);
+
+  const User({required this.id, required this.name});
 }
 
 @Mapper()
-abstract class PersonMapper {
-  @Mapping(target: 'name', source: 'firstName')
-  Person toPerson(PersonDto dto);
+abstract class UserMapper {
+  @Mapping(source: 'profile.display_name', target: 'name')
+  User fromMap(Map<String, dynamic> data);
+
+  @InheritInverseConfiguration()
+  Map<String, dynamic> toMap(User user);
+}
+
+void main() {
+  final mapper = UserMapperImpl();
+  final user = mapper.fromMap({
+    'id': 42,
+    'profile': {'display_name': 'Ada'},
+  });
+
+  print(user.name);
+  print(mapper.toMap(user));
 }
 ```
 
-## Build Configuration for Freezed / Built Value
+Your editor may flag the missing part and `UserMapperImpl` until the first build.
 
-If you use freezed or built_value, configure build ordering in `build.yaml`:
+## 3. Generate and run
 
-```yaml
-targets:
-  $default:
-    builders:
-      dart_mapper_generator:
-        options:
-          generate_for:
-            - lib/**
+```sh
+dart run build_runner build
+dart run lib/user_mapper.dart
 ```
 
-For freezed, ensure `freezed` runs before `dart_mapper_generator`:
+You should see two lines.
 
-```yaml
-global_options:
-  freezed:
-    runs_before:
-      - dart_mapper_generator
-  built_value_generator:
-    runs_before:
-      - dart_mapper_generator
+```text
+Ada
+{id: 42, profile: {display_name: Ada}}
 ```
 
-## Watching for Changes
+## 4. Inspect the result
 
-During development, use watch mode to regenerate on save:
+Open `lib/user_mapper.g.dart`. The generated `UserMapperImpl` extends `UserMapper` and calls the `User` constructor directly.
 
-```bash
-dart run build_runner watch --delete-conflicting-outputs
+```dart
+return User(
+  id: data['id'] as int,
+  name: (data['profile'] as Map?)?['display_name'] as String,
+);
 ```
 
-## Next Steps
+The generator matches `id` by name. [`@Mapping`](/annotations/mapping) supplies a path for `name`. [`@InheritInverseConfiguration`](/annotations/inherit-inverse-configuration) swaps that path and rebuilds the nested map. Extra payload keys have no corresponding field on `User` and disappear on the way back.
 
-- [@Mapping reference](/annotations/mapping) — all 9 field-mapping parameters
-- [Enum Mapping guide](/guides/enum-mapping) — `@ValueMapping` and enum defaults
-- [Freezed Support](/guides/freezed-support) — immutable class mapping
+Both fields are required. If a profile can be missing, [choose a null policy](/guides/defaults-and-constants) before reading real data.
+
+## Keep working
+
+Run `dart run build_runner watch` in another terminal while editing. Change the annotation or model and let the builder update the generated file.
+
+Next, [map a DTO to a domain object](/guides/object-mapping) or [troubleshoot a failed build](/troubleshooting).
