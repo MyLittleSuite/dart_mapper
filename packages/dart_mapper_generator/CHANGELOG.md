@@ -1,4 +1,4 @@
-## Unreleased
+## 1.2.0
 
 - Feature: declare collection methods such as `List<UserDto> toDtos(List<User> users)` or `List<Map<String, dynamic>> toMaps(List<UserDto> users)`. The generated code delegates each element to a method on the mapper or in `uses`. Supports Dart, built and fast immutable iterables (#120)
 - Breaking (build error only): combining `ignore: true` and `expression` on the same target now fails generation, including when the settings appear on separate annotations. Remove `expression` to skip the field or remove `ignore` to assign it.

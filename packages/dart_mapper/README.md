@@ -1,4 +1,4 @@
-# 🗺️ dart_mapper
+# dart_mapper
 
 **Write the mapping once. Generate both directions.**
 
@@ -61,11 +61,10 @@ dart pub add dart_mapper
 dart pub add dev:build_runner dev:dart_mapper_generator
 ```
 
-Save the example above, then generate and run it.
+Save the example above, then generate the mapper.
 
 ```sh
 dart run build_runner build
-dart run lib/user_mapper.dart
 ```
 
 In a Flutter project, use `flutter pub add` for installation. Run `dart run build_runner watch` to regenerate as you edit.
