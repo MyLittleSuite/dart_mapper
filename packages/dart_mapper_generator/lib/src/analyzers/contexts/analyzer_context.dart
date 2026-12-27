@@ -48,34 +48,57 @@ class AnalyzerContext with AliasesMixin {
     this.importAliases = const {},
   });
 
-  MapperUsage? findUsage(
+  Iterable<MapperUsage> matchingUsages(
     DartType returnType,
     List<DartType> parameters, {
     required bool internally,
     bool useNullabilityForReturn = true,
     bool useNullabilityForParams = true,
-  }) =>
-      (internally ? internalMapperUsages : mapperUsages)
-          .where(
-            (usage) =>
-                usage.returnType.same(
-                  returnType,
-                  aliases: importAliases,
-                  useNullability: useNullabilityForReturn,
-                ) &&
-                usage.parameters.length == parameters.length &&
-                !usage.parameters.any((parameter) => parameter.isNamed) &&
-                usage.parameters.every(
-                  (parameter) => parameters.any(
-                    (param) => param.same(
-                      parameter.field.type,
-                      aliases: importAliases,
-                      useNullability: useNullabilityForParams,
-                    ),
-                  ),
-                ),
-          )
-          .firstOrNull;
+    bool hasDefaultValue = false,
+  }) {
+    final usages = internally ? internalMapperUsages : mapperUsages;
+    return usages.where((usage) {
+      if (usage.parameters.length != parameters.length ||
+          usage.parameters.any((p) => p.isNamed) ||
+          !usage.returnType.same(
+            returnType,
+            aliases: importAliases,
+            useNullability: useNullabilityForReturn,
+          )) {
+        return false;
+      }
+      final matches = usage.parameters.every(
+        (parameter) => parameters.any(
+          (param) => param.same(
+            parameter.field.type,
+            aliases: importAliases,
+            useNullability: useNullabilityForParams,
+          ),
+        ),
+      );
+      // The loose field lookup ignores every '?'. A whole collection call
+      // can guard the container, never individual elements. A field default
+      // can replace a null collection returned by an abstract method.
+      if (matches &&
+          !useNullabilityForParams &&
+          parameters.length == 1 &&
+          parameters.single.isIterable &&
+          returnType.isIterable) {
+        final types = library.typeSystem;
+        return types.isSubtypeOf(
+              types.promoteToNonNull(parameters.single),
+              usage.parameters.single.field.type,
+            ) &&
+            types.isSubtypeOf(
+              usage.isAbstract && !hasDefaultValue
+                  ? usage.returnType
+                  : types.promoteToNonNull(usage.returnType),
+              returnType,
+            );
+      }
+      return matches;
+    });
+  }
 
   Iterable<MethodElement> get mappingMethods =>
       mapperClass.methods.where((method) => method.isAbstract);

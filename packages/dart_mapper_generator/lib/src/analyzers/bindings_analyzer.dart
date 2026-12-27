@@ -112,15 +112,15 @@ class BindingsAnalyzer extends Analyzer<Bindings> {
         );
 
         final bindingsContext = BindingsAnalyzerContext(
-              mapperAnnotation: context.mapperAnnotation,
-              mapperClass: context.mapperClass,
-              importAliases: context.importAliases,
-              mapperUsages: mapperUsages,
-              internalMapperUsages: internalMapperUsages,
-              inheritedRenaming: inheritedRenamingMap,
-              inheritedRenamingReversed: inheritedRenamingMapReversed,
-              method: method,
-            );
+          mapperAnnotation: context.mapperAnnotation,
+          mapperClass: context.mapperClass,
+          importAliases: context.importAliases,
+          mapperUsages: mapperUsages,
+          internalMapperUsages: internalMapperUsages,
+          inheritedRenaming: inheritedRenamingMap,
+          inheritedRenamingReversed: inheritedRenamingMapReversed,
+          method: method,
+        );
 
         final bindings = mappingMethodDispatcher
             .get(mappingBehavior)
@@ -133,19 +133,26 @@ class BindingsAnalyzer extends Analyzer<Bindings> {
               isOverride: true,
               returnType: method.returnType,
               optionalReturn: method.returnType.isNullable,
-              parameters: method.formalParameters
-                  .where((param) => param.name != null)
-                  .map(
-                    (param) => MappingParameter(
-                      field: Field.from(
-                        name: param.name!,
-                        type: param.type,
-                        nullable: param.isNullable,
-                      ),
-                      isNullable: param.isNullable,
-                    ),
-                  )
-                  .toList(growable: false),
+              // A collection parameter stays required even when nullable.
+              // Its binding also carries the collision-free parameter name.
+              parameters: mappingBehavior == MappingBehavior.collection
+                  ? [
+                      MappingParameter(
+                          field: bindings.single.source, isNullable: false)
+                    ]
+                  : method.formalParameters
+                      .where((param) => param.name != null)
+                      .map(
+                        (param) => MappingParameter(
+                          field: Field.from(
+                            name: param.name!,
+                            type: param.type,
+                            nullable: param.isNullable,
+                          ),
+                          isNullable: param.isNullable,
+                        ),
+                      )
+                      .toList(growable: false),
               bindings: bindings,
               behavior: mappingBehavior,
               anyRemainingTarget: bindingsContext.anyRemainingTarget,

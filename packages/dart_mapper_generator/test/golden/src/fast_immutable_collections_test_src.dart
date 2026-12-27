@@ -772,6 +772,13 @@ abstract class FicBuiltHolderMapper {
   FicBuiltHolder toHolder(FicImmutableHolder holder);
 }
 
+@ShouldGenerate('notes: null,', contains: true)
+@Mapper()
+abstract class FicIgnoredNotesMapper {
+  @Mapping(target: 'notes', source: 'ids,tracks', ignore: true)
+  FicBuiltHolder toHolder(FicImmutableHolder holder);
+}
+
 // --- Defaults of an IMap read out of a Map ---
 
 class FicDefaultsHolder {
@@ -1027,10 +1034,9 @@ abstract class FicConversionMapper {
   @Mapping(target: 'converted', defaultValue: 'const IMap<String, int>.empty()')
   FicMapOutput convert(FicMapInput dto);
 
-  IMap<String, int>? parse(Map<String, String> values) =>
-      values.isEmpty
-          ? null
-          : values.map((k, v) => MapEntry(k, int.parse(v))).toIMap();
+  IMap<String, int>? parse(Map<String, String> values) => values.isEmpty
+      ? null
+      : values.map((k, v) => MapEntry(k, int.parse(v))).toIMap();
 
   FicKeyed fromMap(Map<String, dynamic> map);
   Map<String, dynamic> toMap(FicKeyed model);
@@ -1947,5 +1953,17 @@ abstract class FicRowsMapper {
   @Mapping(target: 'codes', expression: 'BuiltList<int>([7])')
   BuiltTable built(FicRows source);
 
+  String encode(int value) => value.toString();
+}
+
+@ShouldGenerate('BuiltList.of(values.map((item) => encode(item)))',
+    contains: true)
+@ShouldGenerate('values.map((item) => encode(item)).toISet()', contains: true)
+@ShouldGenerate('values.map((item) => encode(item)).toIList()', contains: true)
+@Mapper()
+abstract class FicBatchMapper {
+  BuiltList<String>? built(List<int>? values);
+  ISet<String> unique(BuiltList<int> values);
+  IList<String> immutable(Iterable<int> values);
   String encode(int value) => value.toString();
 }

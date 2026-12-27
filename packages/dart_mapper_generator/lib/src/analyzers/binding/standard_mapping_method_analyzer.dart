@@ -405,6 +405,7 @@ class StandardBindingsAnalyzer extends Analyzer<List<Binding>> {
                   source: resolvedField,
                   chain: accessChain,
                   target: targetField,
+                  defaultValue: dotDefault,
                 )
               : (null, null);
       if (resolvedIsNullable &&
@@ -566,6 +567,7 @@ class StandardBindingsAnalyzer extends Analyzer<List<Binding>> {
                   lookup: lookup,
                   source: sourceField,
                   target: targetField,
+                  defaultValue: defaultValueMap[targetName],
                   acceptNullableParameter: true,
                 )
               : (null, null);
@@ -674,6 +676,7 @@ class StandardBindingsAnalyzer extends Analyzer<List<Binding>> {
                         lookup: lookup,
                         source: sourceField,
                         target: targetField,
+                        defaultValue: defaultValueMap[targetClassParamName],
                       )
                     : (null, null);
 
@@ -809,6 +812,7 @@ class StandardBindingsAnalyzer extends Analyzer<List<Binding>> {
     required MethodSignatureLookup lookup,
     required Field source,
     required Field target,
+    required String? defaultValue,
     List<(String, bool)>? chain,
     bool acceptNullableParameter = false,
   }) {
@@ -841,6 +845,7 @@ class StandardBindingsAnalyzer extends Analyzer<List<Binding>> {
           importAliases: context.importAliases,
           source: source,
           target: target,
+          defaultValue: defaultValue,
         ),
       );
     }

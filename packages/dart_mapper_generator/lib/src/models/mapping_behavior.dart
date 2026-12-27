@@ -25,6 +25,7 @@
 
 enum MappingBehavior {
   standard,
+  collection,
   built,
   enums,
   toMap,

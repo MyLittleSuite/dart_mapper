@@ -23,10 +23,12 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+import 'package:analyzer/dart/element/type.dart';
 import 'package:dart_mapper_generator/src/analyzers/analyzer.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/analyzer_context.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/field_analyzer_context.dart';
 import 'package:dart_mapper_generator/src/analyzers/contexts/fields_analyzer_context.dart';
+import 'package:dart_mapper_generator/src/analyzers/contexts/method_analyzer_context.dart';
 import 'package:dart_mapper_generator/src/models/binding.dart';
 import 'package:dart_mapper_generator/src/models/field/field.dart';
 import 'package:dart_mapper_generator/src/models/mapper/mapping/mapping_parameter.dart';
@@ -36,6 +38,7 @@ import 'package:dart_mapper_generator/src/models/mapper/mapping/method/internal_
 import 'package:dart_mapper_generator/src/models/mapper/mapping/method/bases/mapping_method.dart';
 import 'package:dart_mapper_generator/src/models/mapper_usage.dart';
 import 'package:dart_mapper_generator/src/models/mapping_behavior.dart';
+import 'package:source_gen/source_gen.dart';
 
 class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
   final Analyzer<MappingBehavior> mappingBehaviorAnalyzer;
@@ -126,6 +129,15 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
     );
   }
 
+  /// Start at the element types for a collection method. Looking up the
+  /// outer pair would find the very method being generated.
+  static MappingMethod? findItemMethod(
+    MethodAnalyzerContext context,
+    Field source,
+    Field target,
+  ) =>
+      _findMethod(context, source, target, isItem: true);
+
   static MappingMethod? _findMethod(
     AnalyzerContext context,
     Field source,
@@ -133,13 +145,34 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
     required bool isItem,
   }) {
     MapperUsage? find({required bool internally}) {
-      final method = context.findUsage(
-        target.type,
-        [source.type],
-        internally: internally,
-        useNullabilityForParams: isItem,
-        useNullabilityForReturn: isItem,
-      );
+      MapperUsage? lookup(DartType result, DartType parameter) {
+        final matches = context.matchingUsages(
+          result,
+          [parameter],
+          internally: internally,
+          useNullabilityForParams: isItem,
+          useNullabilityForReturn: isItem,
+          hasDefaultValue: !isItem &&
+              context is FieldsAnalyzerContext &&
+              context.hasCollectionDefault,
+        );
+        // Keep the existing precedence for fields. A collection method
+        // has no field-level qualifiedBy to disambiguate its delegate.
+        if (context is MethodAnalyzerContext && matches.skip(1).isNotEmpty) {
+          final names = matches.map((m) => internally
+              ? m.functionName
+              : '${m.mapperName}.${m.functionName}');
+          throw InvalidGenerationSourceError(
+            "Ambiguous element converter for '${context.method.name}': "
+            "${names.join(', ')}. Keep one matching converter or implement "
+            "the collection method explicitly.",
+            element: context.method,
+          );
+        }
+        return matches.firstOrNull;
+      }
+
+      final method = lookup(target.type, source.type);
       if (method != null) return method;
 
       if (isItem) {
@@ -150,11 +183,7 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
         // Prefer a converter taking the exact source type, even if its
         // non-null result will be used for a nullable target.
         if (target.nullable) {
-          final acceptsSource = context.findUsage(
-            result,
-            [source.type],
-            internally: internally,
-          );
+          final acceptsSource = lookup(result, source.type);
           if (acceptsSource != null) return acceptsSource;
         }
 
@@ -165,24 +194,22 @@ class ExtraMappingMethodAnalyzer extends Analyzer<MappingMethod?> {
             ? system.promoteToNonNull(source.type)
             : system.leastUpperBound(
                 source.type, library.typeProvider.nullType);
-        final acceptsTarget = context.findUsage(
-          target.type,
-          [parameter],
-          internally: internally,
-        );
+        final acceptsTarget = lookup(target.type, parameter);
         if (acceptsTarget != null || !target.nullable) return acceptsTarget;
-        return context.findUsage(result, [parameter], internally: internally);
+        return lookup(result, parameter);
       }
 
       // Preserve the field-based lookup for a direct mapping.
-      return context.findUsage(
-        target.type,
-        _getNestedFields(source)
-            .map((field) => field.type)
-            .toList(growable: false),
-        internally: internally,
-        useNullabilityForReturn: false,
-      );
+      return context
+          .matchingUsages(
+            target.type,
+            _getNestedFields(source)
+                .map((field) => field.type)
+                .toList(growable: false),
+            internally: internally,
+            useNullabilityForReturn: false,
+          )
+          .firstOrNull;
     }
 
     final external = find(internally: false);

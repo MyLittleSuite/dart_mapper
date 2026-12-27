@@ -34,6 +34,23 @@ abstract class CollMapper {
   CollTarget toTarget(CollSource source);
 }
 
+abstract class NumberConverter {
+  List<int?>? nullableItems(List<int> values);
+  List<int>? convert(List<int> values);
+}
+
+@ShouldGenerate(
+    'numbers: (numberConverter.convert(source.numbers)) ?? const [7]',
+    contains: true)
+@ShouldGenerate('numbers: other.numbers.map((item) => item).toList(',
+    contains: true)
+@Mapper(uses: {NumberConverter})
+abstract class CollDefaultMapper {
+  @Mapping(target: 'numbers', defaultValue: 'const [7]')
+  CollTarget withDefault(CollSource source);
+  CollTarget withoutDefault(CollSource other);
+}
+
 class CollectionCoercionSource {
   final List<int> numbers;
   final Set<String> tags;
@@ -181,4 +198,118 @@ abstract class ExactDateMapper {
 
   String fallback(DateTime? value) => value?.toIso8601String() ?? '';
   String exact(DateTime value) => value.toIso8601String();
+}
+
+class CmUser {
+  final String name;
+  CmUser({required this.name});
+}
+
+class CmDto {
+  final String label;
+  CmDto({required this.label});
+}
+
+@ShouldGenerate(
+    'return users.map((item) => toDto(item)).toList(growable: true);',
+    contains: true)
+@ShouldGenerate(
+    'return dtos.map((item) => toMap(item)).toList(growable: true);',
+    contains: true)
+@ShouldGenerate(
+    'return maps.map((item) => fromMap(item)).toList(growable: true);',
+    contains: true)
+@ShouldGenerate('return users.map((item) => toDto(item)).toSet();',
+    contains: true)
+@ShouldGenerate('return users.map((item) => toDto(item));', contains: true)
+@Mapper()
+abstract class CmUsers {
+  List<CmDto> toDtos(List<CmUser> users);
+  List<Map<String, dynamic>> toMaps(List<CmDto> dtos);
+  List<CmDto> fromMaps(List<Map<String, dynamic>> maps);
+  Set<CmDto> toSet(Iterable<CmUser> users);
+  Iterable<CmDto> lazy(Set<CmUser> users);
+
+  @Mapping(target: 'label', source: 'name')
+  CmDto toDto(CmUser user);
+  Map<String, dynamic> toMap(CmDto dto);
+  CmDto fromMap(Map<String, dynamic> map);
+}
+
+@ShouldGenerate('cmUsers.toDto(item)', contains: true)
+@ShouldGenerate('?.map((item)', contains: true)
+@ShouldGenerate('item != null ? cmUsers.toDto(item) : null', contains: true)
+@Mapper(uses: {CmUsers})
+abstract class CmExternal {
+  List<CmDto?>? convert(List<CmUser?>? users);
+}
+
+@ShouldGenerate('map((item0) => item(item0))', contains: true)
+@ShouldGenerate('map((item) => row(item))', contains: true)
+@Mapper()
+abstract class CmRows {
+  String item(int n) => n.toString();
+  List<String> row(List<int> values);
+  List<List<String>> rows(List<List<int>> values);
+}
+
+@ShouldThrow(
+  "No element converter from 'int' to 'String' for 'labels'. "
+  "Declare a matching method on the mapper or in uses.",
+)
+@Mapper()
+abstract class CmMissing {
+  List<String> labels(List<int> values);
+}
+
+@ShouldThrow(
+    "Collection method 'labels' needs a nullable return type because 'values' is nullable.")
+@Mapper()
+abstract class CmNullSource {
+  List<String> labels(List<int>? values);
+  String label(int n) => n.toString();
+}
+
+class CmTeam {
+  final List<CmUser?> users;
+  CmTeam(this.users);
+}
+
+class CmTeamDto {
+  final List<CmDto?> users;
+  CmTeamDto({required this.users});
+}
+
+// The List<CmUser> method cannot accept a List<CmUser?> field.
+@ShouldGenerate('item != null ? cmUsers.toDto(item) : null', contains: true)
+@ShouldGenerate('cmUsers0.map((item) => cmUsers.toDto(item))', contains: true)
+@Mapper(uses: {CmUsers})
+abstract class CmTeamMapper {
+  CmTeamDto team(CmTeam team);
+  List<CmDto> convert(List<CmUser> cmUsers);
+}
+
+@ShouldThrow("Move the mapping annotations on 'convert' to the element method.")
+@Mapper()
+abstract class CmMisplaced {
+  @Mapping(target: 'label', source: 'name')
+  List<CmDto> convert(List<CmUser> users);
+}
+
+@ShouldThrow(
+    "Collection method 'combine' must be non-generic and take a single required positional collection parameter.")
+@Mapper()
+abstract class CmMultiple {
+  List<String> combine(List<String> first, List<String> second);
+}
+
+@ShouldThrow(
+  "Ambiguous element converter for 'labels': shortLabel, longLabel. "
+  "Keep one matching converter or implement the collection method explicitly.",
+)
+@Mapper()
+abstract class CmAmbiguous {
+  List<String> labels(List<int> values);
+  String shortLabel(int n) => '$n';
+  String longLabel(int n) => 'Value: $n';
 }

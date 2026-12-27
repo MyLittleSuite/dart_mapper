@@ -147,6 +147,7 @@ class BuiltBindingsAnalyzer extends Analyzer<List<Binding>> {
           importAliases: context.importAliases,
           source: source,
           target: target,
+          defaultValue: defaultValueMap[targetName],
         ),
       );
     }

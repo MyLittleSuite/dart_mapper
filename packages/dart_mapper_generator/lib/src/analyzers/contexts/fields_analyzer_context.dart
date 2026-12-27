@@ -29,6 +29,7 @@ import 'package:dart_mapper_generator/src/models/field/field.dart';
 class FieldsAnalyzerContext extends AnalyzerContext {
   final Field source;
   final Field target;
+  final String? defaultValue;
 
   const FieldsAnalyzerContext({
     required super.mapperAnnotation,
@@ -38,5 +39,9 @@ class FieldsAnalyzerContext extends AnalyzerContext {
     required super.importAliases,
     required this.source,
     required this.target,
+    this.defaultValue,
   });
+
+  bool get hasCollectionDefault =>
+      defaultValue != null && defaultValue!.trim() != 'null';
 }
