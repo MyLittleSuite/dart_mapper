@@ -23,22 +23,12 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
-// dart_mapper_generator is a build-time code generator — it has no runtime API.
-// Add it to your dev_dependencies and configure build.yaml as shown below.
+// Install the annotations and build tools in your app.
+//   dart pub add dart_mapper
+//   dart pub add dev:build_runner dev:dart_mapper_generator
 //
-// pubspec.yaml (dev_dependencies):
-//   dart_mapper_generator: ^1.0.0
-//   build_runner: ^2.4.8
-//
-// build.yaml:
-//   targets:
-//     $default:
-//       builders:
-//         dart_mapper_generator:dart_mapper_builder:
-//           enabled: true
-//
-// Then run:
-//   dart run build_runner build
+// Add @Mapper() and the matching part directive to your mapper file.
+// The builder runs automatically when you run `dart run build_runner build`.
 
 void main() {
   print('dart_mapper_generator is a build-time tool.');

@@ -1,131 +1,57 @@
 ---
-title: "Freezed Support"
-description: Map to and from freezed immutable classes.
+title: "Freezed"
+description: "Convert Freezed models through their public factories and configure builder ordering."
 ---
 
-# Freezed Support
+After [installing dart_mapper](/getting-started), add [Freezed](https://pub.dev/packages/freezed) if you do not already use it.
 
-`dart_mapper` generates correct mapping code for [freezed](https://pub.dev/packages/freezed) classes. No special annotations are needed on the mapper — just declare your methods as usual.
-
-## Setup
-
-### 1. Add Dependencies
-
-```yaml
-# pubspec.yaml
-dependencies:
-  freezed_annotation: ^3.0.0
-  dart_mapper: ^1.0.0
-
-dev_dependencies:
-  freezed: ^3.0.0
-  dart_mapper_generator: ^1.0.0
-  build_runner: ^2.4.0
+```sh
+dart pub add freezed_annotation dev:freezed
 ```
 
-### 2. Configure Build Order
+## Build order
 
-Add a `build.yaml` at the root of your package so `freezed` generates its code before `dart_mapper_generator` analyzes it:
+In the package's `build.yaml`, let Freezed generate the model before dart_mapper reads it. Merge the entry into any existing `global_options`.
 
 ```yaml
-# build.yaml
 global_options:
   freezed:
     runs_before:
       - dart_mapper_generator
 ```
 
-Without this, `dart_mapper_generator` may see incomplete freezed types and fail.
+## Map through the public factory
 
-### 3. Define Your Models
-
-```dart
-import 'package:freezed_annotation/freezed_annotation.dart';
-
-part 'user.freezed.dart';
-
-@freezed
-abstract class User with _$User {
-  const User._();
-
-  const factory User({
-    required String id,
-    String? username,
-  }) = _User;
-}
-```
-
-### 4. Define the Mapper
+Save this as `lib/user.dart`. The two parts belong to the same library. Freezed supplies the model implementation and dart_mapper supplies the mapper.
 
 ```dart
 import 'package:dart_mapper/dart_mapper.dart';
-import 'user.dart';
-import 'user_dto.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'user_mapper.g.dart';
+part 'user.freezed.dart';
+part 'user.g.dart';
+
+@freezed
+abstract class User with _$User {
+  const factory User({required int id, required String name}) = _User;
+}
 
 @Mapper()
 abstract class UserMapper {
-  UserDto toDto(User user);
-  User fromDto(UserDto dto);
+  @Mapping(source: 'display_name', target: 'name')
+  User fromMap(Map<String, dynamic> data);
+
+  @InheritInverseConfiguration()
+  Map<String, dynamic> toMap(User user);
 }
 ```
 
-The generator detects that `User` is a freezed class and uses its factory constructor in the generated output.
+Run `dart run build_runner build`. The mapper constructs `User(id: ..., name: ...)` through the public factory. You can also keep the mapper in a separate library with its own `.g.dart` part and import `user.dart` there.
 
-The private constructor that Freezed requires to add members or extend a class (`const User._();`) is never called, wherever it is declared: the generator prefers public constructors and uses a private one only when the class has no public constructor and is declared in the same library as the mapper. Otherwise the build fails with `InaccessibleConstructorError`.
+## Field rules
 
-## Generated Code
+- The generator prefers the public factory even if you add `const User._();` for custom members.
+- When reading a [map](/guides/map-mapping), use [`defaultValue`](/guides/defaults-and-constants) for missing keys. Freezed's `@Default` alone does not change the generated map read.
+- [Collections](/guides/collections) and [enum converters](/guides/enum-mapping) work like fields on regular classes. For an input that identifies one of several concrete types, see [discriminators](/guides/subclass-mapping).
 
-```dart
-@override
-UserDto toDto(User user) {
-  return UserDto(
-    id: user.id,
-    username: user.username,
-  );
-}
-
-@override
-User fromDto(UserDto dto) {
-  return User(
-    id: dto.id,
-    username: dto.username,
-  );
-}
-```
-
-## Field Renaming and Ignores
-
-All `@Mapping` annotations work normally with freezed targets:
-
-```dart
-@Mapper()
-abstract class UserMapper {
-  @Mapping(target: 'displayName', source: 'username')
-  @Mapping(target: 'internalToken', ignore: true)
-  UserView toView(User user);
-}
-```
-
-## Enum Fields in Freezed Classes
-
-Freezed classes may contain enum fields defined with the `@freezed` annotation. These resolve automatically. Use `@ValueMapping` on the mapper method if the source and target enums have different constant names.
-
-## Fast Immutable Collections
-
-Freezed classes often hold the collections of [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections) (`IList`, `ISet`, `IMap`, ...). They are mapped to and from standard and built collections automatically. See the [Fast Immutable Collections support guide](/guides/fast-immutable-collections#freezed-classes).
-
-## Run the Generator
-
-```sh
-dart run build_runner build
-# or keep it running during development:
-dart run build_runner watch
-```
-
-## See Also
-
-- [Built Value support guide](/guides/built-value-support)
-- [Fast Immutable Collections support guide](/guides/fast-immutable-collections)
-- [Getting Started](/getting-started)
+[Browse the Freezed examples](https://github.com/MyLittleSuite/dart_mapper/tree/master/example/lib/freezed).

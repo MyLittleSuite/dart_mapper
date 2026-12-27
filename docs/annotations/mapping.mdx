@@ -1,214 +1,45 @@
 ---
 title: "@Mapping"
-description: Controls field-level mapping behavior within a @Mapper method.
+description: "Configure a single target field or map key and check which options work together."
 ---
 
-# @Mapping
-
-Controls field-level mapping for a single target field. Apply multiple `@Mapping` annotations to the same method to configure multiple fields.
-
-## Signature
+Place `@Mapping` on a mapper method. Each annotation describes one target. Stack annotations to configure multiple fields. Matching fields need no annotation.
 
 ```dart
-const Mapping({
-  required String target,
-  String? source,
-  bool ignore = false,
-  bool forceNonNull = false,
-  MappingCallable? callable,
-  String? qualifiedBy,
-  String? defaultValue,
-  String? constant,
-  String? expression,
-  String? conditionExpression,
-})
+@Mapping(source: 'account.name', target: 'displayName')
+@Mapping(target: 'bio', defaultValue: 'No bio provided')
+UserView toView(UserDto dto);
 ```
 
 ## Parameters
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `target` | `String` | — (required) | Name of the target field to configure. A dotted name (`'address.street'`) configures a property of a nested target object, or a nested key of a target map. |
-| `source` | `String?` | `null` | Name of the source field or of a method parameter. Use dot notation for nested access (`'address.city'`). Comma-separated names (`'first,last'`) pass several values to a `callable` or to a mapper method. Defaults to the target field name if omitted. |
-| `ignore` | `bool` | `false` | When `true`, the target field is skipped entirely. The target class must handle the missing value (e.g., with a default or nullable type). |
-| `forceNonNull` | `bool` | `false` | When `true`, force-unwraps a nullable source field. Use when you know the source will not be null at runtime. Not allowed on a comma-separated `source` without `callable`. |
-| `callable` | `MappingCallable?` | `null` | A function reference that computes the target field value. The function receives the source parameter(s) and returns the target field value. |
-| `qualifiedBy` | `String?` | `null` | Selects the mapper method that converts the source(s), as `'methodName'` or `'MapperClass.methodName'`. The signature is still checked. Cannot combine with `callable`, `expression`, `constant`, or `ignore`. |
-| `defaultValue` | `String?` | `null` | A Dart expression string used as the value when the source field is `null`. Examples: `"'unknown'"`, `"0"`, `"false"`. |
-| `constant` | `String?` | `null` | A constant Dart expression emitted as the target field value regardless of the source. Examples: `"'v1'"`, `"42"`. |
-| `expression` | `String?` | `null` | A raw Dart expression emitted verbatim. Access source parameters by their declared names. Cannot combine with `source`, `defaultValue`, `constant`, `callable`, `qualifiedBy`, or `ignore: true`. |
-| `conditionExpression` | `String?` | `null` | A boolean Dart expression. When `true`, the field maps normally. When `false`, falls back to `defaultValue` (or `null` if nullable). Cannot combine with `constant` or `callable`. |
+Only `target` is required. Both flags default to `false`. Other optional arguments default to `null`.
 
-## Field Renaming
+| Parameter | Type | Behavior |
+| --- | --- | --- |
+| `target` | `String` | Constructor argument, built field or map key. A [path](/guides/dot-notation) can build a nested target. |
+| `source` | `String?` | Field, path, key or [method parameter](/guides/multi-source). Defaults to the target's final segment. Commas separate arguments for a function or mapper method. |
+| `ignore` | `bool` | Skip an argument or omit a map key. Make sure the target can be constructed without the value. |
+| `forceNonNull` | `bool` | Assert that a nullable input is present. Can throw at runtime. |
+| `defaultValue` | `String?` | [Fallback](/guides/defaults-and-constants) for null, a missing key or a false condition. |
+| `constant` | `String?` | Fixed value independent of the source. |
+| `callable` | `MappingCallable?` | A [top-level function](/guides/callable-mapping) receiving the selected values in order. |
+| `qualifiedBy` | `String?` | Select a [converter](/guides/mapper-methods) by `methodName` or `MapperClass.methodName`. The signature must match. |
+| `expression` | `String?` | A [Dart expression](/guides/expressions) supplying the final value. Use the actual parameter names. |
+| `conditionExpression` | `String?` | A [boolean expression](/guides/conditional-expressions) controlling whether to map. A non-nullable target needs a fallback. |
 
-Map a source field with a different name to the target field:
+For a `String` field, pass plain text to `constant` or `defaultValue`. For other types, pass a Dart expression such as `'false'` or `'const [Role.guest]'`. See [string and collection examples](/guides/defaults-and-constants).
 
-```dart
-@Mapping(target: 'name', source: 'firstName')
-User toUser(UserDto dto);
-```
+## Combination rules
 
-## Ignoring a Field
+The generator checks the settings for a target together, including settings split across several annotations.
 
-Skip a target field — the target class must handle the missing value:
+| Option | Cannot be combined with |
+| --- | --- |
+| `constant` | `source`, `defaultValue`, `callable`, `expression`, `conditionExpression`, `qualifiedBy`, `ignore: true` |
+| `callable` | `constant`, `defaultValue`, `expression`, `conditionExpression`, `qualifiedBy` |
+| `expression` | `source`, `defaultValue`, `constant`, `callable`, `qualifiedBy`, `ignore: true` |
+| `qualifiedBy` | `callable`, `expression`, `constant`, `ignore: true` |
+| `forceNonNull: true` | Comma-separated `source` resolved through a mapper method |
 
-```dart
-@Mapping(target: 'internalId', ignore: true)
-User toUser(UserDto dto);
-```
-
-## Force Non-Null
-
-When the source is nullable but you know it won't be `null` at runtime:
-
-```dart
-@Mapping(target: 'email', source: 'email', forceNonNull: true)
-User toUser(UserDto dto);
-```
-
-## Default Value
-
-Provide a fallback value when the source field is `null`:
-
-```dart
-@Mapping(target: 'role', source: 'role', defaultValue: "'user'")
-User toUser(UserDto dto);
-```
-
-The `defaultValue` must be a string representation of a valid Dart expression.
-
-## Constant Value
-
-Always use a fixed value regardless of the source:
-
-```dart
-@Mapping(target: 'version', constant: "'1.0'")
-UserDto toDto(User user);
-```
-
-## Callable
-
-Delegate the field computation to a function:
-
-```dart
-String _formatName(UserDto dto) => '${dto.firstName} ${dto.lastName}';
-
-@Mapper()
-abstract class UserMapper {
-  @Mapping(target: 'name', callable: _formatName)
-  User toUser(UserDto dto);
-}
-```
-
-See [Callable Mapping guide](/guides/callable-mapping) for multi-argument callables.
-
-## Several Sources and Mapper Methods
-
-A comma-separated `source` combines several values. With `callable` they are the arguments of the function. Without `callable`, the generator looks for a mapper method (in `uses` first, then in the mapper itself) whose parameters accept them, in order:
-
-```dart
-@Mapper(uses: {OrderingMapper})
-abstract class SettingsMapper {
-  @Mapping(source: 'orderField,orderDescending', target: 'ordering')
-  Settings from(SettingsDTO dto);
-}
-```
-
-Generated: `ordering: orderingMapper.from(dto.orderField, dto.orderDescending)`. If more than one method fits, choose with `qualifiedBy`:
-
-```dart
-@Mapping(
-  source: 'orderField,orderDescending',
-  target: 'ordering',
-  qualifiedBy: 'OrderingMapper.fromFlat',
-)
-Settings from(SettingsDTO dto);
-```
-
-`qualifiedBy` also picks one converter for a single source when several have the same signature. See the [Mapper Methods guide](/guides/mapper-methods).
-
-## Expression
-
-Emit a raw Dart expression directly:
-
-```dart
-@Mapping(target: 'fullName', expression: 'dto.firstName + " " + dto.lastName')
-User toUser(UserDto dto);
-```
-
-For multi-source methods, use parameter names as declared:
-
-```dart
-@Mapping(target: 'displayName', expression: 'user.name + " (" + profile.handle + ")"')
-UserView combine(User user, Profile profile);
-```
-
-## Conditional Expression
-
-Map conditionally — falls back to `defaultValue` when the condition is false:
-
-```dart
-@Mapping(
-  target: 'name',
-  source: 'name',
-  conditionExpression: 'dto.name.isNotEmpty',
-  defaultValue: "'Anonymous'",
-)
-User toUser(UserDto dto);
-```
-
-## Combination Rules
-
-These combinations are **not allowed** and produce a build-time error:
-
-| Combination | Reason |
-|-------------|--------|
-| `constant` + `source` | Constant ignores the source |
-| `constant` + `defaultValue` | Constant is always set — default is unreachable |
-| `constant` + `callable` | Both compute the value — ambiguous |
-| `defaultValue` + `callable` | Both compute the value — ambiguous |
-| `expression` + `ignore: true` | An ignored field cannot receive an expression value |
-| `expression` + `source` | Expression renders the source access verbatim |
-| `expression` + `constant` | Expression renders a value verbatim |
-| `expression` + `defaultValue` | Expression renders a value verbatim |
-| `expression` + `callable` | Both compute the value — ambiguous |
-| `conditionExpression` + `constant` | Condition needs source access |
-| `conditionExpression` + `callable` | Both control the output flow |
-| `qualifiedBy` + `callable` | Both select how the value is computed |
-| `qualifiedBy` + `expression` | Expression renders a value verbatim |
-| `qualifiedBy` + `constant` | Constant is always set |
-| `qualifiedBy` + `ignore` | The field is skipped |
-| `forceNonNull` + comma-separated `source` without `callable` | The mapper method receives the nullable values itself |
-
-Valid combinations with a comma-separated `source` resolved by a mapper method:
-
-| Combination | Behavior |
-|-------------|----------|
-| `qualifiedBy` | picks the method by name |
-| `defaultValue` | applied with `??` to the method result |
-| `conditionExpression` | wraps the call |
-| dotted `target` | the call builds the nested property |
-
-## With Maps
-
-When a method maps to or from a `Map`, each map key plays the role of a field:
-
-| Attribute | Behavior |
-|-----------|----------|
-| `target` / `source` | The map key. `source: 'id', target: 'uid'` writes key `uid`; on the way back, `source: 'uid', target: 'id'` reads it. |
-| `ignore` | Omits the key from the produced map. |
-| `defaultValue` | Fallback for a missing key when reading (`map['k'] as String? ?? 'x'`). |
-| `forceNonNull` | A no-op for `dynamic` / `Object?` values, generates `!` for `Map<String, T?>`. |
-| Dot notation | Source paths walk nested maps; a dotted `target` builds nested maps (class to Map) or nested objects (class to class, Map to class). |
-
-See the [Map Mapping guide](/guides/map-mapping).
-
-## See Also
-
-- [Dot Notation guide](/guides/dot-notation) — `source: 'nested.field'`
-- [Expressions guide](/guides/expressions) — `expression:` deep dive
-- [Conditional Expressions guide](/guides/conditional-expressions) — `conditionExpression:` deep dive
-- [Callable Mapping guide](/guides/callable-mapping) — `callable:` deep dive
-- [Mapper Methods guide](/guides/mapper-methods) — comma sources via mapper methods, `qualifiedBy:`, parameters as sources
-- [Defaults & Constants guide](/guides/defaults-and-constants) — `defaultValue:` and `constant:`
-- [Map Mapping guide](/guides/map-mapping) — `@Mapping` on `Map<String, dynamic>` methods
+A comma-separated source can use `qualifiedBy` to select a method, `conditionExpression` to guard the call and `defaultValue` to handle a null result. [Inverse configuration](/annotations/inherit-inverse-configuration) skips that rule.

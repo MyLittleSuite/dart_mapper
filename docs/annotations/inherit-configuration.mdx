@@ -1,51 +1,14 @@
 ---
 title: "@InheritConfiguration"
-description: Re-uses @Mapping annotations from another method in the same mapper.
+description: "Reuse field rules on another method with the same input and result types."
 ---
 
-# @InheritConfiguration
-
-Copies all `@Mapping` annotations from a designated source method onto the annotated method. Use this when two mapping methods share the same field configuration and you want to avoid repetition.
-
-## Signature
-
-```dart
-const InheritConfiguration()
-```
-
-No parameters.
-
-## Usage
-
-Declare the shared configuration on one method, then inherit it on another with the same signature shape:
+Add `@InheritConfiguration()` to a single-parameter method. The annotation takes no arguments. The generator finds methods on the same mapper with matching source and result types.
 
 ```dart
 @Mapper()
 abstract class PersonMapper {
-  @Mapping(target: 'fullName', source: 'name')
-  @Mapping(target: 'yearsOld', source: 'age')
-  PersonDto toDto(Person person);
-
-  @InheritConfiguration()
-  PersonDto updateDto(Person person);
-}
-```
-
-The generator applies the `@Mapping` annotations from `toDto` to `updateDto`, producing identical field-mapping logic.
-
-## When to Use
-
-- Two methods map the same types and require the same field renames or ignores.
-- An "update" method and a "create" method share identical configuration.
-
-## Combining with Additional @Mapping
-
-You can add extra `@Mapping` annotations alongside `@InheritConfiguration` to extend or override the inherited configuration:
-
-```dart
-@Mapper()
-abstract class PersonMapper {
-  @Mapping(target: 'fullName', source: 'name')
+  @Mapping(source: 'name', target: 'fullName')
   PersonDto toDto(Person person);
 
   @InheritConfiguration()
@@ -54,24 +17,14 @@ abstract class PersonMapper {
 }
 ```
 
-`toPublicDto` inherits the `fullName → name` rename and additionally ignores `internalId`.
+Both methods read `person.name` into `fullName`. The public version also omits the optional `internalId` argument.
 
-A `@Mapping` declared on the method replaces every inherited `@Mapping` of the same target: the settings are not merged. In the example below `toDefaultedDto` drops the inherited `callable` of `id` and uses its own `defaultValue` instead.
+## Matching and overrides
 
-```dart
-@Mapper()
-abstract class OrderMapper {
-  @Mapping(target: 'id', callable: parseId)
-  Order fromMap(Map<String, dynamic> map);
+Exact signatures take priority. If no signature matches exactly, compatible map types such as raw `Map` and `Map<String, dynamic>` can match. Several competing map configurations can produce `AmbiguousInheritConfigurationError`.
 
-  @InheritConfiguration()
-  @Mapping(target: 'id', defaultValue: '0')
-  Order fromMapWithDefault(Map<String, dynamic> map);
-}
-```
+A local `@Mapping` replaces the entire inherited rule for the same target. Repeat any settings you still need, including a renamed source. Local rules for other targets leave inherited rules in place.
 
-Conflicting settings left on the same target after the override (for example `callable` and `defaultValue` in two `@Mapping` of the method) are rejected with `InvalidMappingCombinationError`.
+A [subclass dispatch](/guides/subclass-mapping) also inherits the cases and discriminator key if it declares no cases of its own. Enum value rules must be declared separately.
 
-## See Also
-
-- [@InheritInverseConfiguration](/annotations/inherit-inverse-configuration) — inherit mappings in reverse direction
+For the other direction, use [`@InheritInverseConfiguration`](/annotations/inherit-inverse-configuration).

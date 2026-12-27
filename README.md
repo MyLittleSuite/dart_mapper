@@ -1,47 +1,97 @@
-# dart_mapper
+# 🗺️ dart_mapper
 
-MapStruct-style object mapping for Dart. Define type-safe mappings declaratively with annotations and get generated implementations at compile time via `build_runner`.
+**Write the mapping once. Generate both directions.**
 
-[![pub.dev](https://img.shields.io/pub/v/dart_mapper.svg)](https://pub.dev/packages/dart_mapper)
-[![Docs](https://img.shields.io/badge/docs-docs.page-blue)](https://docs.page/MyLittleSuite/dart_mapper)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Pipeline](https://github.com/MyLittleSuite/dart_mapper/actions/workflows/default.yml/badge.svg?branch=master)](https://github.com/MyLittleSuite/dart_mapper/actions/workflows/default.yml?query=branch%3Amaster)
+[![dart_mapper on pub.dev](https://img.shields.io/pub/v/dart_mapper?label=dart_mapper&logo=dart)](https://pub.dev/packages/dart_mapper)
+[![Generator on pub.dev](https://img.shields.io/pub/v/dart_mapper_generator?label=generator&logo=dart)](https://pub.dev/packages/dart_mapper_generator)
+[![Pub points](https://img.shields.io/pub/points/dart_mapper)](https://pub.dev/packages/dart_mapper/score)
+[![Documentation](https://img.shields.io/badge/docs-docs.page-0175C2)](https://docs.page/MyLittleSuite/dart_mapper)
+[![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/MyLittleSuite/dart_mapper/blob/master/LICENSE)
 
-## Features
+[🚀 Quickstart](https://docs.page/MyLittleSuite/dart_mapper/getting-started) · [📚 Guides](https://docs.page/MyLittleSuite/dart_mapper) · [🧪 Examples](https://github.com/MyLittleSuite/dart_mapper/tree/master/example) · [📝 Changelog](https://github.com/MyLittleSuite/dart_mapper/blob/master/packages/dart_mapper_generator/CHANGELOG.md)
 
-- Standard class mapping with field renaming and ignores
-- [Freezed](https://pub.dev/packages/freezed) and [Built Value](https://pub.dev/packages/built_value) support
-- Enum mapping with default and fallback values
-- Multi-source mapping (multiple input parameters per method)
-- Dot notation for nested property access
-- Expression-based computed fields
-- Conditional mapping with fallback values
-- Subclass mapping with Dart 3 pattern matching, including `Map` ↔ sealed class hierarchies via a discriminator
-- Default values and constants
-- Callable functions for custom mapping logic
-- Comma-separated sources resolved through mapper methods, `qualifiedBy`, method parameters as sources
-- Class ↔ `Map<String, dynamic>` mapping (Firestore, Realtime Database, JSON-like payloads)
-- Collection support (`List`, `Set`, `Map`, `BuiltList`, `BuiltSet`, `BuiltMap`)
-- [fast_immutable_collections](https://pub.dev/packages/fast_immutable_collections) support (`IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet`, `ListMap`)
-- Configuration inheritance (`@InheritConfiguration`, `@InheritInverseConfiguration`)
-- External mapper injection via `uses`
+Turn API payloads into domain objects, build view models from several inputs, or map a whole list at once. **dart_mapper** generates plain Dart at build time. Your models stay independent, and you can step through every conversion in the debugger.
 
-## Quick Start
+## ✨ One rule, two directions
 
-```yaml
-dependencies:
-  dart_mapper: ^1.1.2
+Your API sends `profile.display_name`. Your app calls it `user.name`. Describe that difference once in `lib/user_mapper.dart`.
 
-dev_dependencies:
-  build_runner: ^2.4.8
-  dart_mapper_generator: ^1.1.2
+```dart
+import 'package:dart_mapper/dart_mapper.dart';
+
+part 'user_mapper.g.dart';
+
+class User {
+  final int id;
+  final String name;
+
+  const User({required this.id, required this.name});
+}
+
+@Mapper()
+abstract class UserMapper {
+  @Mapping(source: 'profile.display_name', target: 'name')
+  User fromMap(Map<String, dynamic> data);
+
+  @InheritInverseConfiguration()
+  Map<String, dynamic> toMap(User user);
+}
+
+void main() {
+  final mapper = UserMapperImpl();
+  final user = mapper.fromMap({
+    'id': 42,
+    'profile': {'display_name': 'Ada'},
+  });
+
+  print(user.name); // Ada
+  print(mapper.toMap(user)); // {id: 42, profile: {display_name: Ada}}
+}
 ```
 
-## Documentation
+`id` matches by name. `@Mapping` flattens the nested key. `@InheritInverseConfiguration` flips the path on the way back. The generator writes `UserMapperImpl` in `user_mapper.g.dart`.
 
-Full documentation, feature guides, and API reference:
+## 🚀 Try it
 
-**https://docs.page/MyLittleSuite/dart_mapper**
+In your project, install the annotations and the two build tools.
 
-## License
+```sh
+dart pub add dart_mapper
+dart pub add dev:build_runner dev:dart_mapper_generator
+```
 
-MIT — see [LICENSE](LICENSE).
+Save the example above, then generate and run it.
+
+```sh
+dart run build_runner build
+dart run lib/user_mapper.dart
+```
+
+In a Flutter project, use `flutter pub add` for installation. Run `dart run build_runner watch` to regenerate as you edit.
+
+## 🧰 What else can I map?
+
+| I want to… | Start here |
+| --- | --- |
+| 🧩 Turn a DTO into a domain object | [Match fields, rename them and map nested objects](https://docs.page/MyLittleSuite/dart_mapper/guides/object-mapping) |
+| 🪄 Combine a profile, an account and a separate ID | [Multiple inputs](https://docs.page/MyLittleSuite/dart_mapper/guides/multi-source) · [Custom converters](https://docs.page/MyLittleSuite/dart_mapper/guides/mapper-methods) |
+| 🛟 Handle a missing value or hide a private field | [Defaults](https://docs.page/MyLittleSuite/dart_mapper/guides/defaults-and-constants) · [Conditions](https://docs.page/MyLittleSuite/dart_mapper/guides/conditional-expressions) |
+| 🔄 Read and write Firestore documents or decoded JSON | [Maps and nested keys](https://docs.page/MyLittleSuite/dart_mapper/guides/map-mapping) |
+| 🚦 Handle unfamiliar status codes or dispatch by type | [Enums](https://docs.page/MyLittleSuite/dart_mapper/guides/enum-mapping) · [Sealed classes and discriminators](https://docs.page/MyLittleSuite/dart_mapper/guides/subclass-mapping) |
+| 📦 Convert a page of results | [Collections](https://docs.page/MyLittleSuite/dart_mapper/guides/collections) · [Generic models](https://docs.page/MyLittleSuite/dart_mapper/guides/generics) |
+| 🧊 Keep models immutable | [Freezed](https://docs.page/MyLittleSuite/dart_mapper/guides/freezed-support) · [Built Value](https://docs.page/MyLittleSuite/dart_mapper/guides/built-value-support) · [Fast Immutable Collections](https://docs.page/MyLittleSuite/dart_mapper/guides/fast-immutable-collections) |
+
+## 🧭 Around the repository
+
+| Package | What it contains |
+| --- | --- |
+| [dart_mapper](packages/dart_mapper) | The annotations you import in your app |
+| [dart_mapper_generator](packages/dart_mapper_generator) | The builder that implements your mapper methods |
+| [example](example) | Runnable quickstart and mapping recipes using the local packages |
+
+## 💬 Get involved
+
+Found a mapping that surprises you? [Open an issue](https://github.com/MyLittleSuite/dart_mapper/issues/new) with the source and target types, your mapper and the output you expected.
+
+Made by [MyLittleSuite](https://github.com/MyLittleSuite) · [MIT license](https://github.com/MyLittleSuite/dart_mapper/blob/master/LICENSE)

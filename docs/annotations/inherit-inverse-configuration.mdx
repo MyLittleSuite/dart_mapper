@@ -1,67 +1,34 @@
 ---
 title: "@InheritInverseConfiguration"
-description: Re-uses @Mapping annotations from another method but inverts source and target.
+description: "Reverse explicit field paths and subclass rules on a method with swapped input and result types."
 ---
 
-# @InheritInverseConfiguration
-
-Copies `@Mapping` annotations from a designated source method and swaps the `source` and `target` in each annotation. This produces a reverse mapping without duplicating the annotation list.
-
-## Signature
-
-```dart
-const InheritInverseConfiguration()
-```
-
-No parameters.
-
-## Usage
-
-Define a forward mapping, then declare the reverse method and annotate it with `@InheritInverseConfiguration`:
+Place `@InheritInverseConfiguration()` on a single-parameter method whose input and result reverse those of another method on the same mapper. The annotation takes no arguments.
 
 ```dart
 @Mapper()
-abstract class PersonMapper {
-  @Mapping(target: 'fullName', source: 'name')
-  @Mapping(target: 'yearsOld', source: 'age')
-  PersonDto toDto(Person person);
+abstract class BookMapper {
+  @Mapping(source: 'label', target: 'title')
+  Book toBook(BookDto dto);
 
   @InheritInverseConfiguration()
-  Person fromDto(PersonDto dto);
+  BookDto toDto(Book book);
 }
 ```
 
-The generator inverts each `@Mapping`:
-- `target: 'fullName', source: 'name'` becomes `target: 'name', source: 'fullName'`
-- `target: 'yearsOld', source: 'age'` becomes `target: 'age', source: 'yearsOld'`
+The reverse method reads `book.title` into `label`. Matching names such as `id` still map automatically. See [the complete book example](/guides/object-mapping).
 
-The resulting `fromDto` reads `dto.fullName` → `person.name` and `dto.yearsOld` → `person.age`.
+## What reverses?
 
-## Requirements
+| Forward rule | Inverse behavior |
+| --- | --- |
+| Explicit `source` and `target` | Swap the two. A flattened path can [rebuild a nested target](/guides/dot-notation). |
+| No explicit `source`, including an ignore with only `target` | Skip the rule. Ordinary field matching still applies. |
+| Comma-separated `source` | Skip the rule. Supply the individual fields yourself. |
+| `qualifiedBy` | Drop the forward method name. Select a reverse converter if needed. |
+| `@SubclassMapping` and `@DiscriminatorKey` | Swap the types and keep the key and values if the inverse declares no cases. Declare the reverse delegates too. |
+| `@ValueMapping` | Declare the reverse enum rules explicitly. |
 
-- The annotated method's parameter type must be assignment-compatible with the return type of the method it inherits from — the generator needs to align source and target roles.
-- During inversion, only `@Mapping` annotations that declare both an explicit `source` and `target` are loaded. Mappings that specify `ignore: true` alongside both `source` and `target` are preserved in the inverse. Mappings that lack either `source` or `target` (e.g., `@Mapping(target: 'field', ignore: true)`) are excluded from inverse loading because there is no value to swap.
+The generator swaps field paths. It cannot recover discarded information or undo a calculation. For a directional function, condition or default, check the generated result and override the rule on the reverse method if needed.
 
-## Combining with Additional @Mapping
-
-Add `@Mapping` alongside `@InheritInverseConfiguration` to further customize the inverse mapping:
-
-```dart
-@Mapper()
-abstract class PersonMapper {
-  @Mapping(target: 'fullName', source: 'name')
-  PersonDto toDto(Person person);
-
-  @InheritInverseConfiguration()
-  @Mapping(target: 'createdAt', ignore: true)
-  Person fromDto(PersonDto dto);
-}
-```
-
-`fromDto` inherits the inverted name rename and additionally ignores `createdAt`.
-
-As with [@InheritConfiguration](/annotations/inherit-configuration#combining-with-additional-mapping), a `@Mapping` declared on the method replaces every inherited `@Mapping` of the same target.
-
-## See Also
-
-- [@InheritConfiguration](/annotations/inherit-configuration) — inherit mappings in the same direction
+A local [`@Mapping`](/annotations/mapping) replaces inherited settings for that target. The same [signature matching rules](/annotations/inherit-configuration) apply with input and result swapped.

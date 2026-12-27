@@ -1,0 +1,63 @@
+---
+title: "Map two classes"
+description: "Match constructor parameters, rename fields and reuse rules for a DTO and a domain model."
+---
+
+Suppose a catalog endpoint calls a book's title `label` and includes an internal tracking code. Your app only needs the ID and title. Keep both models independent of the mapper.
+
+```dart
+import 'package:dart_mapper/dart_mapper.dart';
+
+part 'book_mapper.g.dart';
+
+class BookDto {
+  final int id;
+  final String label;
+  final String? trackingCode;
+
+  const BookDto(this.id, this.label, {this.trackingCode});
+}
+
+class Book {
+  final int id;
+  final String title;
+
+  const Book({required this.id, required this.title});
+}
+
+@Mapper()
+abstract class BookMapper {
+  @Mapping(source: 'label', target: 'title')
+  Book toBook(BookDto dto);
+
+  @InheritInverseConfiguration()
+  BookDto toDto(Book book);
+}
+```
+
+Save this as `lib/book_mapper.dart` and [run the generator](/getting-started). The two methods construct new objects. The source stays unchanged.
+
+```dart
+final mapper = BookMapperImpl();
+final book = mapper.toBook(const BookDto(7, 'Dune', trackingCode: 'a1'));
+print(book.title); // Dune
+print(mapper.toDto(book).trackingCode); // null
+```
+
+## Start with the target
+
+The generator looks for a source for each constructor parameter. Here `id` matches directly and `title` needs a rename. There is no `trackingCode` on `Book`, so the conversion drops it. The optional parameter on `BookDto` can be omitted on the way back.
+
+- **Required target with no match** — supply a [source, constant or expression](/annotations/mapping). A field with no usable source can fail generation.
+- **Optional target you want to skip** — use `@Mapping(target: 'trackingCode', ignore: true)` on the method returning `BookDto` to keep its constructor default even if the source later gains that field.
+- **Several constructors** — the generator prefers public constructors, factories for abstract classes, then more parameters and the unnamed constructor to break ties. A private constructor in another library is inaccessible.
+
+## Convert different types
+
+A class mapping can parse a `String` into an `int`, `double`, `num` or `DateTime`. For example, a non-nullable `String` date mapped to a non-nullable `DateTime` uses `DateTime.parse`. A malformed date can throw at runtime. See the [conversion examples](https://github.com/MyLittleSuite/dart_mapper/tree/master/example/lib/transformation).
+
+For nested objects, let the generator match their fields or declare a method such as `Author toAuthor(AuthorDto dto)` to customize the conversion. Import any types the generated part needs. To reuse that method across classes, [inject another mapper](/guides/mapper-methods).
+
+## Reuse a rule
+
+Use [`@InheritConfiguration`](/annotations/inherit-configuration) for another method in the same direction. Use [`@InheritInverseConfiguration`](/annotations/inherit-inverse-configuration) for the reverse. Only the data you keep can make the round trip.

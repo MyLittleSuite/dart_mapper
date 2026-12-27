@@ -1,96 +1,46 @@
 ---
-title: "Defaults & Constants"
-description: Provide fallback values for null source fields and fixed constant values.
+title: "Nulls, defaults and constants"
+description: "Decide whether to preserve null, use a fallback, assign a fixed value or assert a value is present."
 ---
 
-# Defaults & Constants
-
-Two `@Mapping` parameters let you inject values that don't come from the source object:
-
-- `defaultValue:` — used as the fallback when the source field is `null`
-- `constant:` — always used, regardless of the source
-
-## Default Value
-
-Provide a Dart expression string as the fallback for a nullable source field:
+Suppose a user can leave their bio blank. The app always needs a display string, and every record you write must carry a schema version.
 
 ```dart
-class UserInput {
-  final String name;
-  final String? status;  // nullable
-  final String? bio;     // nullable
-  const UserInput({required this.name, this.status, this.bio});
-}
-
-class UserOutput {
-  final String name;
-  final String status;  // non-nullable
-  final String bio;     // non-nullable
-  final String version;
-  const UserOutput({
-    required this.name,
-    required this.status,
-    required this.bio,
-    required this.version,
-  });
-}
-
 @Mapper()
 abstract class UserMapper {
-  @Mapping(target: 'status', defaultValue: 'active')
   @Mapping(target: 'bio', defaultValue: 'No bio provided')
   @Mapping(target: 'version', constant: '1.0')
   UserOutput toOutput(UserInput input);
 }
 ```
 
-Generated:
+For a nullable `String? bio` on the input and two `String` fields on the output, the generated arguments are `bio: input.bio ?? 'No bio provided'` and `version: '1.0'`. An empty string still counts as a value. Use a [condition](/guides/conditional-expressions) to replace it.
 
-```dart
-@override
-UserOutput toOutput(UserInput input) {
-  return UserOutput(
-    name: input.name,
-    status: input.status ?? 'active',
-    bio: input.bio ?? 'No bio provided',
-    version: '1.0',
-  );
-}
-```
+## Pick the null policy
 
-## Constant Value
+| Desired result | Rule |
+| --- | --- |
+| Preserve null | Make the target nullable. |
+| Replace null or a missing map key | Set `defaultValue`. |
+| Always set a value | Set `constant` and omit `source`. |
+| Leave an optional argument at its constructor default | Set `ignore: true`. |
+| Fail if the input is null | Set `forceNonNull: true` only when the input is guaranteed to exist. |
 
-`constant:` always emits the given expression — the source field is not read:
+`forceNonNull` emits a non-null assertion where needed. It can fail at runtime. For a [map](/guides/map-mapping) with dynamic values, the cast to a required type already rejects null.
 
-```dart
-@Mapping(target: 'apiVersion', constant: "'v2'")
-ResponseDto toDto(ResponseData data);
-```
+## Write the value in the target type
 
-Generated:
+Both options take strings. For a `String` field pass the text itself. Other targets take Dart code that produces a value of the target type.
 
-```dart
-apiVersion: 'v2',
-```
+| Target | Annotation argument |
+| --- | --- |
+| `String` | `defaultValue: 'Guest'` |
+| `int` | `defaultValue: '0'` |
+| `bool` | `constant: 'true'` |
+| `Role` | `defaultValue: 'Role.guest'` |
+| `List<Role>` | `defaultValue: 'const [Role.guest]'` |
+| New string entry in a `Map<String, dynamic>` | `constant: "'profile'"` |
 
-Because the value is emitted verbatim, string constants require inner quotes:
-- `constant: "'active'"` → emits `'active'`
-- `constant: "42"` → emits `42`
-- `constant: "true"` → emits `true`
+In the last row, the new key has no declared `String` type. The inner quotes make the expression a Dart string literal.
 
-## Difference: defaultValue vs constant
-
-| Parameter | When applied | Source field read? |
-|-----------|-------------|-------------------|
-| `defaultValue` | Source field is `null` | Yes (checked for null) |
-| `constant` | Always | No |
-
-## Mutual Exclusion Rules
-
-- `constant` cannot be combined with `source`, `defaultValue`, or `callable`
-- `defaultValue` cannot be combined with `callable`
-
-## See Also
-
-- [@Mapping annotation reference](/annotations/mapping)
-- [Conditional Expressions guide](/guides/conditional-expressions) — condition-based fallback
+Collection defaults apply **after** conversion. Their items already have the final type. A [callable](/guides/callable-mapping) handles its own fallback inside the function. See [option combinations](/annotations/mapping) for the full rules.

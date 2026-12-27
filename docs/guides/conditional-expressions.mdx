@@ -1,52 +1,9 @@
 ---
-title: "Conditional Expressions"
-description: Map a field only when a boolean condition is true, with optional fallback.
+title: "Conditions"
+description: "Map a field only when a Dart condition holds and choose the fallback for the other branch."
 ---
 
-# Conditional Expressions
-
-The `conditionExpression:` parameter evaluates a boolean Dart expression at runtime. When `true`, the source field is mapped normally. When `false`, the field falls back to `defaultValue` — or `null` for nullable targets.
-
-## Nullable Target (Fallback to Null)
-
-When the target field is nullable and no `defaultValue` is given, a `false` condition produces `null`:
-
-```dart
-class MemberInput {
-  final int age;
-  final String? accessLevel;
-  const MemberInput({required this.age, this.accessLevel});
-}
-
-class MemberOutput {
-  final String? accessLevel;
-  const MemberOutput({this.accessLevel});
-}
-
-@Mapper()
-abstract class MemberMapper {
-  @Mapping(
-    target: 'accessLevel',
-    conditionExpression: 'source.age >= 18',
-  )
-  MemberOutput toOutput(MemberInput source);
-}
-```
-
-Generated:
-
-```dart
-@override
-MemberOutput toOutput(MemberInput source) {
-  return MemberOutput(
-    accessLevel: source.age >= 18 ? source.accessLevel : null,
-  );
-}
-```
-
-## With Default Value
-
-When `defaultValue` is provided, a `false` condition emits the default:
+A member profile should show a premium label only for subscribers. The input label can also be null.
 
 ```dart
 @Mapper()
@@ -60,55 +17,33 @@ abstract class MemberMapper {
 }
 ```
 
-Generated:
+The generated code evaluates the condition before reading the field.
 
 ```dart
-premiumLabel: source.premium ? source.premiumLabel : 'standard',
+premiumLabel: source.premium
+    ? source.premiumLabel ?? 'standard'
+    : 'standard',
 ```
 
-## Non-Nullable Target Requires Default
+| Premium | Input label | Output |
+| --- | --- | --- |
+| Yes | `'Gold'` | `'Gold'` |
+| Yes | `null` | `'standard'` |
+| No | `'Gold'` | `'standard'` |
 
-If the target field is non-nullable and no `defaultValue` is set, the generator produces a build error — the false branch would produce a type mismatch. Always provide `defaultValue` for non-nullable targets:
+## Fall back to null
+
+For a nullable target, omit `defaultValue` to get null when the condition is false.
 
 ```dart
-@Mapping(
-  target: 'role',           // String (non-nullable)
-  conditionExpression: 'source.isAdmin',
-  defaultValue: "'viewer'",  // required
-)
-UserOutput toOutput(UserInput source);
+@Mapping(target: 'email', conditionExpression: 'user.showEmail')
+PublicProfile toPublic(User user);
 ```
 
-The default is a value of the target type. For the built collections of a Built Value target it is wrapped in the builder: `defaultValue: 'BuiltList()'` generates `source.active ? ListBuilder(...) : ListBuilder(BuiltList())`.
+A non-nullable target needs a [default](/guides/defaults-and-constants). When writing a map the key stays present even if the value is null. Use `ignore: true` to omit a key unconditionally.
 
-## String Interpolation in Conditions
+## Write the condition
 
-Use raw strings to avoid annotation-time interpolation:
+Use the declared parameter names and a boolean expression, such as `user.name.isNotEmpty`. Avoid interpolation for ordinary comparisons. In a raw string, `$source.name.length` can interpolate the entire chain. Use `r'${source.name}.length > 5'` if you need to interpolate only the name before checking its length.
 
-```dart
-@Mapping(
-  target: 'label',
-  conditionExpression: r'${source.label}.isNotEmpty',
-)
-TagOutput toOutput(TagInput source);
-```
-
-Generated:
-
-```dart
-label: '${source.label}'.isNotEmpty ? source.label : null,
-```
-
-## Mutual Exclusion Rules
-
-`conditionExpression:` cannot be combined with:
-
-| Forbidden Combination | Reason |
-|-----------------------|--------|
-| `conditionExpression` + `constant` | Constant ignores conditions |
-| `conditionExpression` + `callable` | Callable computes the value unconditionally |
-
-## See Also
-
-- [Expressions guide](/guides/expressions) — unconditional verbatim expressions
-- [@Mapping annotation reference](/annotations/mapping)
+A condition cannot accompany `constant` or `callable`. For more complex branching, put the entire decision in a [function](/guides/callable-mapping).

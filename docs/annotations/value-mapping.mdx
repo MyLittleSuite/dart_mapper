@@ -1,13 +1,9 @@
 ---
 title: "@ValueMapping"
-description: Maps a specific enum source value to a target value by name.
+description: "Match an enum case, a raw code, null or an unmatched value and return a value or throw."
 ---
 
-# @ValueMapping
-
-Maps a specific enum constant from the source enum to a named constant in the target enum. Apply multiple `@ValueMapping` annotations on the same method to configure the full enum mapping.
-
-## Signature
+Annotate a method with one input and an enum on at least one side. Repeat the annotation for each rule. Matching names are automatic.
 
 ```dart
 const ValueMapping({
@@ -17,129 +13,33 @@ const ValueMapping({
 })
 ```
 
-## Parameters
+Use names such as `'paid'` for enum constants and text such as `'1'` for raw codes. The method types distinguish the number `1` from the string `'1'`. An explicit source mapping wins over a name match.
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `source` | `String` | The name of the source enum constant, or a sentinel value (see below). |
-| `target` | `String` | The name of the target enum constant, or a sentinel value (see below). |
-| `errorMessage` | `String?` | The message of the error thrown by `ValueMapping.throwError`. Only allowed with that target. |
+## Special values
 
-## Basic Usage
-
-Map source enum constants to target enum constants by name:
-
-```dart
-enum OrderStatus { pending, confirmed, shipped, cancelled }
-enum DisplayStatus { waiting, approved, inTransit, rejected }
-
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(source: 'pending', target: 'waiting')
-  @ValueMapping(source: 'confirmed', target: 'approved')
-  @ValueMapping(source: 'shipped', target: 'inTransit')
-  @ValueMapping(source: 'cancelled', target: 'rejected')
-  DisplayStatus toDisplayStatus(OrderStatus status);
-}
-```
-
-Unmapped source constants that share no matching name with any target constant produce a build error unless a sentinel mapping covers them.
-
-## Sentinel Values
-
-`ValueMapping` declares the sentinel values with a special meaning:
-
-| Sentinel | Allowed in | Meaning |
-|----------|-----------|---------|
-| `ValueMapping.anyRemaining` | `source` | Matches all source values not covered by an explicit `@ValueMapping` or by a matching name. |
-| `ValueMapping.anyUnmapped` | `source` | Like `anyRemaining`, to map to `null`: it requires a nullable return type, unless the target is `throwError`. |
-| `ValueMapping.nullValue` | `source`, `target` | As a source, matches a `null` input (the source type must be nullable). As a target, `null`. |
-| `ValueMapping.throwError` | `target` | Throws an `ArgumentError` when the source matches. |
-
-### Map All Remaining to a Default
-
-```dart
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(source: 'confirmed', target: 'approved')
-  @ValueMapping(source: ValueMapping.anyRemaining, target: 'unknown')
-  DisplayStatus toDisplayStatus(OrderStatus status);
-}
-```
-
-`OrderStatus` values other than `confirmed` map to `DisplayStatus.unknown`, unless `DisplayStatus` has a constant with the same name.
-
-### Null-Out Unhandled Values
-
-```dart
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(source: 'confirmed', target: 'approved')
-  @ValueMapping(source: ValueMapping.anyUnmapped, target: ValueMapping.nullValue)
-  DisplayStatus? toDisplayStatus(OrderStatus status);
-}
-```
-
-Unhandled values map to `null`. The return type must be nullable.
-
-### Throw an Error
-
-```dart
-enum Status { paid, pending, unknown }
-
-@Mapper()
-abstract class StatusMapper {
-  @ValueMapping(source: 'unknown', target: ValueMapping.throwError)
-  String? toRaw(Status? status);
-}
-```
-
-`Status.unknown` throws an `ArgumentError`, while `null` still maps to `null`. `throwError` works:
-
-- with every source: a value, `anyRemaining`, `anyUnmapped`, or `nullValue` (which makes `null` an error even when the return type is nullable);
-- in every direction: enum to enum, enum to `String`/`int`, `String`/`int` to enum;
-- with nullable and non-nullable return types.
-
-Set `errorMessage` to replace the default message:
+| Constant | Position | Behavior |
+| --- | --- | --- |
+| `ValueMapping.anyRemaining` | Source | Catch values left after explicit rules and name matches, usually for a default case. |
+| `ValueMapping.anyUnmapped` | Source | Catch unmatched values with a nullable return type, unless the target is `throwError`. |
+| `ValueMapping.nullValue` | Either | Match a null input or return null. The corresponding type must allow null. |
+| `ValueMapping.throwError` | Target | Throw an `ArgumentError` for the matched source. |
 
 ```dart
 @ValueMapping(
-  source: 'unknown',
+  source: ValueMapping.anyRemaining,
   target: ValueMapping.throwError,
-  errorMessage: 'Status unknown cannot be serialized',
+  errorMessage: 'Unsupported priority',
 )
-String? toRaw(Status? status);
+Priority decode(String value);
 ```
 
-The message is a literal string: `$` is escaped, and the input value is not interpolated.
+`errorMessage` replaces the default exception message. It is literal text and only valid with `throwError`. You can also reject a specific value or a null input.
 
 ## Validation
 
-These configurations are build errors, in every mapping direction:
+- Pick at most one catch-all rule per method. `anyRemaining` and `anyUnmapped` cannot coexist.
+- A `nullValue` source requires a nullable parameter. A `throwError` target works with either a nullable or non-nullable result.
+- Cover every source enum value by name, by rule or with a fallback. Enum-to-integer mappings have no automatic name matches.
+- Repeat value mappings on each method. The configuration inheritance annotations apply to field and subclass rules.
 
-- `anyRemaining` and `anyUnmapped` on the same method;
-- `anyUnmapped` with a non-nullable return type, unless its target is `throwError`;
-- a `nullValue` source with a non-nullable source type;
-- enum source values left unmapped, without `anyRemaining` or `anyUnmapped`. For an enum to `int` mapping, every value needs a `@ValueMapping`: there is no name to match;
-- `throwError` as a source;
-- `errorMessage` without the `throwError` target.
-
-## Same-Name Convention
-
-When source and target share the same constant name, no `@ValueMapping` is needed for that value — the generator maps them automatically:
-
-```dart
-enum A { alpha, beta, gamma }
-enum B { alpha, beta, other }
-
-@Mapper()
-abstract class MyMapper {
-  // alpha → alpha and beta → beta are automatic
-  @ValueMapping(source: 'gamma', target: 'other')
-  B toB(A a);
-}
-```
-
-## See Also
-
-- [Enum Mapping guide](/guides/enum-mapping) — full enum mapping walkthrough
+See [enum recipes](/guides/enum-mapping) for case renaming, null input, custom errors and integer codes.

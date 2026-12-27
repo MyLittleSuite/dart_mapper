@@ -1,54 +1,48 @@
 ---
 title: "Collections"
-description: Declare collection mapping methods and map collection fields, including built and immutable collections.
+description: "Generate methods for whole collections and convert nested elements and map values in models."
 ---
 
-# Collections
+There are two entry points. Declare a method for a batch of results, or put a collection field on a model and let the object's mapper handle it.
 
-`dart_mapper` maps collection fields automatically. When element types need conversion (e.g., `CustomSource` → `CustomTarget`), the generator calls the appropriate mapper method for each element.
+## Collection mapping methods
 
-## Collection Mapping Methods
-
-Declare an element method and a collection method on the same mapper. Put field renames, defaults, and other mapping rules on the element method.
+Add an element method and a collection method to the same mapper. For example, extend the [quickstart](/getting-started) to read a search response and write a batch of users.
 
 ```dart
 @Mapper()
 abstract class UserMapper {
-  @Mapping(target: 'label', source: 'name')
-  UserDto toDto(User user);
-  List<UserDto> toDtos(List<User> users);
+  @Mapping(source: 'profile.display_name', target: 'name')
+  User fromMap(Map<String, dynamic> data);
 
-  Map<String, dynamic> toMap(UserDto dto);
-  List<Map<String, dynamic>> toMaps(List<UserDto> users);
+  @InheritInverseConfiguration()
+  Map<String, dynamic> toMap(User user);
 
-  UserDto fromMap(Map<String, dynamic> map);
-  List<UserDto> fromMaps(List<Map<String, dynamic>> maps);
+  List<User> fromMaps(List<Map<String, dynamic>> results);
+  List<Map<String, dynamic>> toMaps(List<User> users);
 }
 ```
 
-The generated `toDtos` and `toMaps` methods reuse those rules for each element.
+Place field and enum annotations on the element method. The generator rejects them on a collection method. Change the path once and both single and batch reads pick up the change.
 
 ```dart
 @override
-List<UserDto> toDtos(List<User> users) {
-  return users.map((item) => toDto(item)).toList(growable: true);
-}
-
-@override
-List<Map<String, dynamic>> toMaps(List<UserDto> users) {
-  return users.map((item) => toMap(item)).toList(growable: true);
+List<User> fromMaps(List<Map<String, dynamic>> results) {
+  return results.map((item) => fromMap(item)).toList(growable: true);
 }
 ```
 
-Use one required positional parameter on a non-generic method. The input and result can have different collection types, including `List`, `Set`, `Iterable`, `BuiltList`, `BuiltSet`, `IList`, `ISet`, and `ListSet`. A `Set` result removes duplicate values. A `Map` can be an element, as above. Direct `Map` to `Map` methods remain unsupported.
+- Use one required positional parameter on a non-generic method. Input and output may have different collection types. Choose `Iterable`, `List`, `Set`, `BuiltList`, `BuiltSet`, `IList`, `ISet` or `ListSet`. A set removes duplicates.
+- The generator looks for an element method in [`uses`](/guides/mapper-methods) first, then on the mapper. Generated and hand-written methods both work. A missing required converter or several equally good matches fail the build.
+- Compatible elements need no converter. For example, `List<int> asList(Set<int> values)` copies the values to a list. A map can be an element. A whole [map payload](/guides/map-mapping) follows different rules.
 
-- The generator looks for a matching element method in [`uses`](/guides/mapper-methods) first, then on the mapper itself. Both generated and hand-written element methods work.
-- If the element types are already compatible, you can omit the converter. For example, `List<int> asList(Set<int> values)` copies the values into a list. A missing required converter or multiple equally matching methods produce a build error.
-- A nullable input collection requires a nullable result. For `List<UserDto?>? toDtos(List<User?>? users)`, a null list stays null. A null element stays null when the converter takes a non-null `User`. A converter that accepts `User?` receives null elements directly.
+### Nullable collections and elements
 
-## Primitive Collections
+For `List<UserDto?>? toDtos(List<User?>? users)`, a null list stays null. A nullable input collection requires a nullable result. If the converter accepts `User`, null items pass through as null. If it accepts `User?`, the converter receives them.
 
-In class-to-class mappings, a converter declared on the mapper or in `uses` applies to each matching element or map value. For example, these methods convert `List<DateTime>` to `List<String>` and back, and also work for the values of `Map<String, DateTime>` and `Map<String, String>`.
+## Collection fields
+
+Suppose `Event` contains `List<DateTime> dates` and `EventDto` uses `List<String> dates`. Declare an element converter to choose the date format.
 
 ```dart
 @Mapper()
@@ -61,154 +55,23 @@ abstract class EventMapper {
 }
 ```
 
-For a field named `dates`, the generated mapper calls `event.dates.map((item) => encode(item)).toList(growable: true)`. A matching converter also runs when the element type stays the same, such as `String trim(String value)`.
+The mapper calls `encode` on each date. Converters can also keep the same type. A method such as `String trim(String value) => value.trim()` runs for matching string items and map values in class mappings.
 
-## Nested Collections
+## Map fields
 
-The generator checks for a converter for the entire field first. It repeats that check for each nested collection before converting its elements. For example, a method from `List<int>` to `List<String>` handles each row of a `List<List<int>>`, even when the mapper also declares a converter from `int` to `String`.
+A field of type `Map<String, Event>` can become `Map<String, EventDto>` by keeping the keys and converting each value with `toDto`. Values typed `Object` or `dynamic` normally carry over unchanged. Declare a matching converter to change that behavior.
 
-| Source field | Target field | Conversion |
-|--------------|--------------|------------|
-| `List<List<A>>` | `List<List<B>>` | Map each `A` to a `B` inside its row |
-| `Map<String, List<int>>` | `Map<String, Set<int>>` | Keep each key and convert its list to a set |
-| `List<List<int>>` | `IList<IList<int>>` | Create immutable lists at both levels |
+## Nested collections
 
-An [expression](/guides/expressions) supplies the final field value directly. For example, `@Mapping(target: 'codes', expression: 'const [7]')` assigns the list without converting its elements.
+The generator first looks for a whole-field converter. It repeats that check at each level before converting elements. A converter from `List<int>` to `List<String>` handles each row of a matrix even when an `int` to `String` converter is available.
 
-## Object Element Conversion
+| Source field | Target field | Result |
+| --- | --- | --- |
+| `List<List<A>>` | `List<List<B>>` | Convert each item within its row. |
+| `Map<String, List<int>>` | `Map<String, Set<int>>` | Keep each key and deduplicate its list. |
+| `List<List<int>>` | `IList<IList<int>>` | Create immutable lists at both levels. |
+| `List<T>` | `BuiltSet<T>` | Build a set of unique items. |
 
-When element types differ, the generator looks for a mapper method converting the element type and calls it per element:
+An [expression](/guides/expressions) supplies the final value directly. A [default](/guides/defaults-and-constants) supplies a ready-to-use target collection when the input is null.
 
-```dart
-class ItemSource { final String name; const ItemSource(this.name); }
-class ItemTarget { final String name; const ItemTarget(this.name); }
-
-class Container {
-  final List<ItemSource> items;
-  const Container({required this.items});
-}
-
-class ContainerDto {
-  final List<ItemTarget> items;
-  const ContainerDto({required this.items});
-}
-
-@Mapper()
-abstract class ContainerMapper {
-  ContainerDto toDto(Container container);
-  ItemTarget toItemTarget(ItemSource source);
-}
-```
-
-Generated:
-
-```dart
-@override
-ContainerDto toDto(Container container) {
-  return ContainerDto(
-    items: container.items.map(toItemTarget).toList(),
-  );
-}
-```
-
-## Map Fields
-
-Map fields with object value types also resolve element mapping automatically:
-
-```dart
-class ItemMap {
-  final Map<String, ItemSource> catalog;
-  const ItemMap({required this.catalog});
-}
-
-class ItemMapDto {
-  final Map<String, ItemTarget> catalog;
-  const ItemMapDto({required this.catalog});
-}
-
-@Mapper()
-abstract class CatalogMapper {
-  ItemMapDto toDto(ItemMap source);
-  ItemTarget toItemTarget(ItemSource source);
-}
-```
-
-Generated:
-
-```dart
-@override
-ItemMapDto toDto(ItemMap source) {
-  return ItemMapDto(
-    catalog: source.catalog.map((k, v) => MapEntry(k, toItemTarget(v))),
-  );
-}
-```
-
-### `Object` and `dynamic` Elements
-
-`Object` and `dynamic` have no properties to map, so elements and values of these types (`List<Object>`, `Map<String, Object>`, `Map<String, dynamic>`) are copied as they are:
-
-```dart
-metadata: source.metadata.map((key, value) => MapEntry(key, value)),
-```
-
-## Built Collections (built_collection)
-
-`BuiltList<T>`, `BuiltSet<T>`, and `BuiltMap<K, V>` are treated like their standard Dart equivalents. The generator converts between standard and built collections as needed:
-
-```dart
-// Standard → BuiltList
-// source.members.toBuiltList()  (or via builder .members.addAll(...))
-
-// BuiltList → Standard List
-// source.members.toList()
-```
-
-See [Built Value support guide](/guides/built-value-support) for full setup instructions.
-
-## Fast Immutable Collections (fast_immutable_collections)
-
-`IList<T>`, `ISet<T>`, `IMap<K, V>`, `IMapOfSets<K, V>`, `ListSet<T>`, and `ListMap<K, V>` are mapped to and from standard and built collections, in standard, freezed and built_value classes:
-
-```dart
-// Standard → immutable
-// tags: dto.tags.toISet()
-// tracks: dto.tracks.map((item) => _mapTrackDtoToTrack(item)).toIList()
-
-// Immutable → standard
-// plays: playlist.plays.unlock
-
-// Immutable → the same immutable type: shared, not copied
-// tags: playlist.tags
-```
-
-See [Fast Immutable Collections support guide](/guides/fast-immutable-collections) for the setup and the full list of conversions.
-
-## Collection Type Coercion
-
-The generator handles mismatched but compatible collection types:
-
-| Source type | Target type | Generated conversion |
-|-------------|-------------|---------------------|
-| `List<T>` | `Set<T>` | `.toSet()` |
-| `Set<T>` | `List<T>` | `.toList()` |
-| `Iterable<T>` | `List<T>` | `.toList()` |
-| `List<T>` | `Iterable<T>` | direct assignment |
-| `List<T>` | `BuiltList<T>` | `.toBuiltList()` |
-| `BuiltList<T>` | `List<T>` | `.toList()` |
-| `List<T>` | `IList<T>` | `.toIList()` |
-| `List<T>` / `Set<T>` | `ISet<T>` | `.toISet()` |
-| `IList<T>` | `List<T>` | `.toList()` |
-| `Map<K, V>` | `IMap<K, V>` | `.toIMap()` |
-| `IMap<K, V>` | `Map<K, V>` | `.unlock` |
-| `IList<T>` / `ISet<T>` / `IMap<K, V>` | the same type | direct assignment |
-
-## Mapping to and from Maps
-
-A `Map<String, dynamic>` as the whole target or source of a method (Firestore, Realtime Database, JSON-like payloads) is covered by the [Map Mapping guide](/guides/map-mapping).
-
-## See Also
-
-- [Built Value support guide](/guides/built-value-support) — `BuiltList`, `BuiltSet`, `BuiltMap` in depth
-- [Fast Immutable Collections support guide](/guides/fast-immutable-collections) — `IList`, `ISet`, `IMap`, `IMapOfSets`, `ListSet`, `ListMap`
-- [Map Mapping guide](/guides/map-mapping) — class to `Map` and `Map` to class
+See the [collection examples](https://github.com/MyLittleSuite/dart_mapper/tree/master/example/lib/collections), [Built Value](/guides/built-value-support) and [Fast Immutable Collections](/guides/fast-immutable-collections).
