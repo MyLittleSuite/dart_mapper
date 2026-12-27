@@ -1,6 +1,6 @@
 name: dart_mapper
 description: "Generate type-safe Dart mappings between objects, collections and API payloads. Rename fields, map nested data and reuse conversions in Dart and Flutter."
-version: 1.1.2
+version: 1.2.0
 homepage: https://docs.page/MyLittleSuite/dart_mapper
 repository: https://github.com/MyLittleSuite/dart_mapper
 issue_tracker: https://github.com/MyLittleSuite/dart_mapper/issues

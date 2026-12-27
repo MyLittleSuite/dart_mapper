@@ -1,4 +1,4 @@
-# 🗺️ dart_mapper
+# dart_mapper
 
 **Write the mapping once. Generate both directions.**
 
